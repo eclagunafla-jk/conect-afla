@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="theme-color" content="#00874a"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AFLA">
 <style>
 :root{--v:#00874a;--vv:#00c96b;--r:#d61f52;--k:#07100b;--c:#fff;--f:#f2f5f3;--m:#5d6b63}
 [hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -769,7 +769,7 @@ TELAS.config=function(){
   var a=el('div',undefined,'a');if(adm)a.appendChild(botao('Editar dados, preços e horários',function(){formulario('Dados do clube',[['Dados',CFG]],Object.assign({instituicao:inst()},dados.Config),function(v,falha){servidor('salvarConfig',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)})},'p'));
   a.appendChild(botao('Trocar minha senha',minhaSenha));a.appendChild(botao('📄 Regras em PDF',pdfRegras));c.appendChild(a);t.appendChild(c);
   if(!adm)return;
-  t.appendChild(junta(el('div',undefined,'c'),el('h2','Backup'),el('p','Cria uma cópia da planilha no Google Drive da conta dona do sistema. Não compartilhe a cópia.'),botao('Fazer backup agora',function(){var b=this;b.disabled=true;servidor('fazerBackup',[token],function(n){aviso('Criado: '+n);b.disabled=false},function(){b.disabled=false})},'k')));
+  t.appendChild(junta(el('div',undefined,'c'),el('h2','Backup'),el('p','Uma cópia da planilha é feita sozinha todo dia, por volta das 2h, na pasta "Backups Conect AFLA" do Google Drive (ficam as últimas 30). O botão abaixo faz uma cópia na hora. Não compartilhe as cópias.'),botao('Fazer backup agora',function(){var b=this;b.disabled=true;servidor('fazerBackup',[token],function(n){aviso('Criado: '+n);b.disabled=false},function(){b.disabled=false})},'k')));
   var eq=junta(el('div',undefined,'c'),el('h2','Equipe'),botao('+ Nova conta',function(){conta({})},'p'));
   dados.Usuarios.forEach(function(u){eq.appendChild(junta(el('p'),el('b',u.nome+' '),el('span',u.login+' · '+u.perfil+' · '+(u.ativo==='sim'?'ativa':'bloqueada')+' '),u.login!=='admin'?botao('Editar',function(){conta(u)}):null))});t.appendChild(eq);
   var h=junta(el('div',undefined,'c'),el('h2','Histórico de alterações'));var area=el('div');
@@ -978,4 +978,6 @@ function telaLogin(){
 }
 $('foto').onchange=function(){var f=this.files[0];this.value='';if(f)lerFoto(f)};
 imgLogo.src=LOGO;$('marca').src=LOGO;$('sair').onclick=sair;telaLogin();
+
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.google&&google.script)){navigator.serviceWorker.register('sw.js').catch(function(){})}
 </script></body></html>
