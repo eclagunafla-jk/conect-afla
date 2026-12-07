@@ -278,7 +278,7 @@ function campo(c,v){
     var ops=(t==='pessoa'||t==='professor')?[['','Escolha']].concat(dados.Pessoas.filter(function(p){return t!=='professor'||p.tipo==='Professor'}).sort(function(a,b){return a.nome.localeCompare(b.nome)}).map(function(p){return [p.id,p.nome]})):t.map(function(o){return [o,o||'Selecione']});
     if(v&&!ops.some(function(o){return o[0]===v}))ops.push([v,v]);
     ops.forEach(function(o){var x=el('option',o[1]);x.value=o[0];i.appendChild(x)});
-  }else if(t==='area'){i=el('textarea');i.rows=2;i.maxLength=600}
+  }else if(t==='area'){i=el('textarea');i.rows=2;i.maxLength=600}else if(t==='areaG'){i=el('textarea');i.rows=7;i.maxLength=2200}
   else{i=el('input');i.type=t||'text';if(t==='number'){i.step='0.01';i.min='0'}}
   i.name=c[0];if(v)i.value=v;l.appendChild(i);return l;
 }
@@ -515,6 +515,8 @@ TELAS.geral=function(){
   dados.Mensalidades.forEach(function(m){if(m.pagamento){if(m.pagamento.slice(0,7)===mes)rec+=num(m.valor)}else aberto+=num(m.valor)});
   var al=alunos(),pres=dados.Presencas.filter(function(x){return x.data===hoje()&&x.presente==='Sim'});
   quadros([['Alunos ativos',al.length,'',function(){ir('fichas')}],['Presenças hoje',pres.length,'QR Code ou manual',function(){ir('presenca')}],['Receita do mês',reais(rec),'Em aberto: '+reais(aberto),function(){ir('financeiro')}],['Pendências docs/atestado',al.filter(faltaDoc).length,'Conferir',function(){ir('docs')}]].filter(function(q,i){return posso(['fichas','presenca','financeiro','docs'][i])}));
+  if(posso('divulgacao')){var pd=(dados.Divulgacoes||[]).filter(divPend),h0=hoje(),n1=pd.filter(function(d){return d.data===h0}).length,n2=pd.filter(function(d){return d.data<h0}).length;
+    if(n1||n2)t.appendChild(junta(el('div',undefined,'c'),el('b','📣 Divulgação'),el('div',n1+' para hoje · '+n2+' atrasada(s)'),botao('Abrir divulgação',function(){ir('divulgacao')},'p')))}
   var alertas=junta(el('div',undefined,'c'),el('h2','🔔 Alertas prioritários'));
   dados.Mensalidades.filter(function(m){return status(m)==='Atrasado'}).forEach(function(m){var p=porId(m.pessoa);if(!p)return;
     alertas.appendChild(junta(el('p'),el('b',p.nome+' '),selo('Atrasado'),el('div',reais(m.valor)+' · venceu em '+br(m.vencimento)),zap('Avisar',zapPessoa(p),msgCobranca(m,p))))});
@@ -763,7 +765,7 @@ TELAS.agenda=function(){
 };
 TELAS.config=function(){
   titulo('Configurações & Backup','Você entrou como '+eu.nome);var t=$('tela'),adm=eu.perfil==='admin';
-  var CFG=[['instituicao','Nome da instituição'],['pix','Chave PIX (vai na cobrança)'],['linkSistema','Endereço do Portal do Aluno (cole o link /exec ou o link curto; vai na mensagem de acesso)'],['valorVolei','Mensalidade do Vôlei (R$)','number'],['valorBale','Mensalidade do Balé (R$)','number'],['valorFutsal','Mensalidade do Futsal (R$, 0 = gratuito)','number'],['desconto','Desconto para 2 modalidades pagas (%)','number'],['percentualProf','Porcentagem do professor sobre a mensalidade (%) — padrão 50','number'],['horarioVolei','Horário geral do Vôlei (usado se a turma não tiver horário cadastrado)','area'],['horarioBale','Horário geral do Balé','area'],['horarioFutsal','Horário geral do Futsal','area']];
+  var CFG=[['instituicao','Nome da instituição'],['pix','Chave PIX (vai na cobrança)'],['linkSistema','Endereço do Portal do Aluno (cole o link /exec ou o link curto; vai na mensagem de acesso)'],['valorVolei','Mensalidade do Vôlei (R$)','number'],['valorBale','Mensalidade do Balé (R$)','number'],['valorFutsal','Mensalidade do Futsal (R$, 0 = gratuito)','number'],['desconto','Desconto para 2 modalidades pagas (%)','number'],['emailDivulgacao','E-mails que recebem o lembrete diário de divulgação (separe por vírgula)'],['percentualProf','Porcentagem do professor sobre a mensalidade (%) — padrão 50','number'],['horarioVolei','Horário geral do Vôlei (usado se a turma não tiver horário cadastrado)','area'],['horarioBale','Horário geral do Balé','area'],['horarioFutsal','Horário geral do Futsal','area']];
   var c=junta(el('div',undefined,'c'),el('h2','Dados do clube'));
   CFG.forEach(function(x){c.appendChild(el('div',x[1]+': '+(dados.Config[x[0]]||'não informado')))});
   var a=el('div',undefined,'a');if(adm)a.appendChild(botao('Editar dados, preços e horários',function(){formulario('Dados do clube',[['Dados',CFG]],Object.assign({instituicao:inst()},dados.Config),function(v,falha){servidor('salvarConfig',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)})},'p'));
@@ -991,8 +993,92 @@ TELAS.exalunos=function(){
     return junta(k,acoes('Pessoas',p,a),autor(p))});
 };
 
+// ---------- Divulgação ----------
+var CANAIS=['WhatsApp','Instagram','Facebook'];
+var listaCanais=function(x){return String(x.canais||'').split(',').filter(Boolean)};
+var listaFeitos=function(x){return String(x.feitos||'').split(',').filter(Boolean)};
+var divPend=function(x){return x.status!=='Publicado'};
+function somaDias(d,n){var t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return local(t).slice(0,10)}
+function quandoDiv(d){
+  var n=Math.round((new Date(d.data+'T12:00:00')-new Date(hoje()+'T12:00:00'))/86400000);
+  return n===0?'hoje':n===1?'amanhã':n>1?'em '+n+' dias':'há '+(-n)+' dia(s)';
+}
+var arteVer=function(id){return 'https://drive.google.com/file/d/'+id+'/view'};
+var arteBaixar=function(id){return 'https://drive.google.com/uc?export=download&id='+id};
+var arteMini=function(id){return 'https://drive.google.com/thumbnail?id='+id+'&sz=w600'};
+function reduzirArte(arq,ok,no){
+  var url=URL.createObjectURL(arq),img=new Image();
+  img.onload=function(){var k=Math.min(1,2000/Math.max(img.width,img.height)),c=el('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    ok('arte.jpg',c.toDataURL('image/jpeg',0.9).split(',')[1])};
+  img.onerror=function(){URL.revokeObjectURL(url);no()};img.src=url;
+}
+function marcarCanal(d,canal){
+  var f=listaFeitos(d),i=f.indexOf(canal);if(i>=0)f.splice(i,1);else f.push(canal);
+  var completo=listaCanais(d).every(function(c){return f.indexOf(c)>=0});
+  var v=Object.assign({},d,{feitos:f.join(','),status:completo?'Publicado':'Agendado',publicadoEm:completo?hoje():''});
+  servidor('salvar',[token,'Divulgacoes',v],function(){atualizar()});
+}
+function repetirDiv(d){
+  var v={titulo:d.titulo,legenda:d.legenda,canais:d.canais,data:somaDias(d.data,7),hora:d.hora,status:'Agendado',feitos:'',arteId:d.arteId,arteNome:d.arteNome,responsavel:d.responsavel,obs:d.obs};
+  servidor('salvar',[token,'Divulgacoes',v],function(){aviso('Criada para '+br(v.data));atualizar()});
+}
+function editarDiv(r){
+  var v=Object.assign({data:hoje(),hora:'09:00'},r),sel=r.id?listaCanais(r):CANAIS.slice();
+  var a=formulario(r.id?'Editar divulgação':'Nova divulgação',[['Divulgação',[['titulo','Título (ex.: Treino da semana) *'],['data','Data de divulgar *','date'],['hora','Hora','time'],['legenda','Legenda / texto da divulgação','areaG'],['responsavel','Quem vai divulgar'],['obs','Observações internas','area']]]],v,function(v2,falha){
+    var cs=boxes.filter(function(i){return i.checked}).map(function(i){return i.value});
+    if(!v2.titulo.trim()||!v2.data){aviso('Preencha o título e a data.');falha();return}
+    if(!cs.length){aviso('Marque pelo menos um lugar para divulgar.');falha();return}
+    var feitos=listaFeitos(r).filter(function(c){return cs.indexOf(c)>=0}),completo=cs.every(function(c){return feitos.indexOf(c)>=0});
+    var g=Object.assign({},v2,{canais:cs.join(','),feitos:feitos.join(','),status:completo?'Publicado':'Agendado',publicadoEm:completo?(r.publicadoEm||hoje()):''}),arquivo=arq.files[0];
+    gravar('Divulgacoes',r,g,falha,function(res){
+      if(!arquivo){aviso('Salvo');desenhar();return}
+      reduzirArte(arquivo,function(nome,b64){
+        servidor('enviarArte',[token,res.id,nome,'image/jpeg',b64],function(){aviso('Divulgação e arte salvas');atualizar(desenhar)},function(m){aviso('Salvo, mas a arte não foi enviada ('+m+'). Abra e tente de novo.');desenhar();return true});
+      },function(){aviso('Salvo, mas não consegui ler a imagem.');desenhar()});
+    });
+  });
+  var q=el('fieldset',undefined,'checks'),lista=el('div'),boxes=[];q.appendChild(el('legend','Onde divulgar e arte'));q.appendChild(lista);
+  CANAIS.forEach(function(cn){var l=el('label'),i=el('input');i.type='checkbox';i.value=cn;i.checked=sel.indexOf(cn)>=0;boxes.push(i);junta(l,i,el('span',cn));lista.appendChild(l)});
+  var arq=el('input');arq.type='file';arq.accept='image/jpeg,image/png';var la=el('label','Arte (imagem JPG ou PNG)');la.appendChild(arq);
+  junta(q,la,r.arteNome?el('small','Arte atual guardada. Escolha outra imagem só se quiser trocar.'):null);
+  a.parentNode.insertBefore(q,a);
+}
+function cartaoDiv(d){
+  var h=hoje(),pend=divPend(d),feitos=listaFeitos(d),legenda=String(d.legenda||'');
+  var c=el('div',undefined,'c');
+  if(d.arteId){var im=el('img');im.src=arteMini(d.arteId);im.alt='Arte';im.loading='lazy';im.style.cssText='width:100%;max-width:240px;border-radius:12px;display:block;margin-bottom:8px';c.appendChild(im)}
+  junta(c,el('b',d.titulo),el('div','📅 '+br(d.data)+(d.hora?' às '+d.hora:'')+(pend?' · '+quandoDiv(d):'')),
+    !pend?selo('✅ Publicado','verde'):d.data<h?selo('Atrasada','verm'):d.data===h?selo('Hoje','amar'):null,
+    d.responsavel?el('div','Quem divulga: '+d.responsavel):null,
+    legenda?el('div',legenda.length>180?legenda.slice(0,180)+'…':legenda):el('small','Sem legenda.'),d.obs?el('small','Obs.: '+d.obs):null,
+    el('small','Toque no lugar quando já tiver divulgado:'));
+  var ch=el('div',undefined,'a');listaCanais(d).forEach(function(cn){var f=feitos.indexOf(cn)>=0;ch.appendChild(botao((f?'✅ ':'⏳ ')+cn,function(){marcarCanal(d,cn)},f?'k':''))});c.appendChild(ch);
+  var a=el('div',undefined,'a');
+  if(legenda)a.appendChild(botao('📋 Copiar legenda',function(){try{navigator.clipboard.writeText(legenda).then(function(){aviso('Legenda copiada')})}catch(e){aviso('Copie manualmente.')}}));
+  if(d.arteId){var bx=el('a','⬇️ Baixar arte','b');bx.href=arteBaixar(d.arteId);bx.target='_blank';bx.rel='noopener';a.appendChild(bx)}
+  if(listaCanais(d).indexOf('WhatsApp')>=0){var w=el('a','💬 Enviar no WhatsApp','b w');w.href='https://wa.me/?text='+encodeURIComponent(legenda+(d.arteId?'\n\n'+arteVer(d.arteId):''));w.target='_blank';w.rel='noopener';a.appendChild(w)}
+  if(listaCanais(d).some(function(x){return x!=='WhatsApp'}))a.appendChild(botao('📱 Abrir Meta Business Suite',function(){window.open('https://business.facebook.com/latest/composer','_blank','noopener')}));
+  junta(a,botao('🔁 Repetir na próxima semana',function(){repetirDiv(d)}),botao('Editar',function(){editarDiv(d)},'k'));
+  junta(c,acoes('Divulgacoes',d,a),autor(d));return c;
+}
+TELAS.divulgacao=function(){
+  titulo('Divulgação','Planeje as artes da semana. O sistema avisa no dia de divulgar.');var t=$('tela');
+  var L=['Pendentes','Próximos 7 dias','Publicadas','Todas'];if(L.indexOf(filtro)<0)filtro='Pendentes';
+  var h=hoje(),fim=somaDias(h,7),todas=dados.Divulgacoes,pend=todas.filter(divPend),mes=h.slice(0,7);
+  t.appendChild(botao('+ Nova divulgação',function(){editarDiv({})},'p'));t.appendChild(el('p'));
+  quadros([['Para hoje',pend.filter(function(d){return d.data===h}).length,'divulgar hoje'],['Atrasadas',pend.filter(function(d){return d.data<h}).length,'passou do dia'],
+    ['Próximos 7 dias',pend.filter(function(d){return d.data>h&&d.data<=fim}).length,''],['Publicadas no mês',todas.filter(function(d){return !divPend(d)&&String(d.publicadoEm||d.data).slice(0,7)===mes}).length,'']]);
+  filtros(L);
+  var itens=todas.filter(function(d){return filtro==='Pendentes'?divPend(d):filtro==='Próximos 7 dias'?(d.data>=h&&d.data<=fim):filtro==='Publicadas'?!divPend(d):true});
+  var asc=filtro==='Pendentes'||filtro==='Próximos 7 dias';
+  itens.sort(function(a,b){var x=(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||''));return asc?x:-x});
+  if(!itens.length)t.appendChild(el('p',filtro==='Pendentes'?'Nada pendente. Toque em "+ Nova divulgação" para planejar a próxima arte.':'Nada por aqui ainda.'));
+  var g=el('div',undefined,'g');itens.forEach(function(d){g.appendChild(cartaoDiv(d))});t.appendChild(g);
+};
+
 // ---------- Navegação ----------
-var MENU=[['geral','📊','Visão Geral','Geral'],['presenca','✅','Presença & QR','Presença'],['financeiro','💰','Financeiro','Financeiro'],['docs','📄','Documentos','Docs'],['fichas','👥','Alunos & Fichas','Fichas'],['categorias','🏷️','Categorias por idade','Categorias'],['exalunos','👋','Ex-alunos','Ex-alunos'],['uniformes','👕','Uniformes','Uniformes'],['boletim','🎓','Boletim escolar','Boletim'],['agenda','📅','Agenda e horários','Agenda'],['professores','🧑‍🏫','Professores','Prof.'],['meuprof','🧑‍🏫','Minha área','Minha área'],['config','⚙️','Configurações','Ajustes']];
+var MENU=[['geral','📊','Visão Geral','Geral'],['presenca','✅','Presença & QR','Presença'],['financeiro','💰','Financeiro','Financeiro'],['docs','📄','Documentos','Docs'],['fichas','👥','Alunos & Fichas','Fichas'],['categorias','🏷️','Categorias por idade','Categorias'],['exalunos','👋','Ex-alunos','Ex-alunos'],['uniformes','👕','Uniformes','Uniformes'],['boletim','🎓','Boletim escolar','Boletim'],['agenda','📅','Agenda e horários','Agenda'],['divulgacao','📣','Divulgação','Divulgar'],['professores','🧑‍🏫','Professores','Prof.'],['meuprof','🧑‍🏫','Minha área','Minha área'],['config','⚙️','Configurações','Ajustes']];
 function ir(n){if(dados&&!posso(n)){aviso('Sua conta não tem acesso a esta parte.');return}aba=n;filtro='Todos';busca='';desenhar();window.scrollTo(0,0)}
 function desenhar(){
   if(!dados)return;editando=false;$('tela').replaceChildren();
