@@ -569,13 +569,14 @@ TELAS.geral=function(){
   quadros([['Alunos ativos',al.length,'',function(){ir('fichas')}],['Presenças hoje',pres.length,'QR Code ou manual',function(){ir('presenca')}],['Receita do mês',reais(rec),'Em aberto: '+reais(aberto),function(){ir('financeiro')}],['Pendências docs/atestado',al.filter(faltaDoc).length,'Conferir',function(){ir('docs')}]].filter(function(q,i){return posso(['fichas','presenca','financeiro','docs'][i])}));
   if(posso('divulgacao')){var pd=(dados.Divulgacoes||[]).filter(divPend),h0=hoje(),n1=pd.filter(function(d){return d.data===h0}).length,n2=pd.filter(function(d){return d.data<h0}).length;
     if(n1||n2)t.appendChild(junta(el('div',undefined,'c'),el('b','📣 Divulgação'),el('div',n1+' para hoje · '+n2+' atrasada(s)'),botao('Abrir divulgação',function(){ir('divulgacao')},'p')))}
-  var alertas=junta(el('div',undefined,'c'),el('h2','🔔 Alertas prioritários'));
-  dados.Mensalidades.filter(function(m){return status(m)==='Atrasado'}).forEach(function(m){var p=porId(m.pessoa);if(!p)return;
-    alertas.appendChild(junta(el('p'),el('b',p.nome+' '),selo('Atrasado'),el('div',reais(m.valor)+' · venceu em '+br(m.vencimento)),zap('Avisar',zapPessoa(p),msgCobranca(m,p))))});
-  al.forEach(function(p){var s=atestado(p);if(s==='Vencido'||s==='Vence em breve')alertas.appendChild(junta(el('p'),el('b',p.nome+' '),selo(s),el('div','Atestado: '+br(p.atestadoValidade)),zap('Avisar',zapPessoa(p),'Olá! Aqui é da '+inst()+'. O atestado médico de '+p.nome+(s==='Vencido'?' venceu em ':' vence em ')+br(p.atestadoValidade)+'. Por favor, providencie um novo.')))});
+  var alertas=junta(el('div',undefined,'c'),el('h2','🔔 Mensalidades atrasadas e comprovantes')),atr={};
+  dados.Mensalidades.filter(function(m){return status(m)==='Atrasado'}).forEach(function(m){(atr[m.pessoa]=atr[m.pessoa]||[]).push(m)});
+  Object.keys(atr).map(function(id){return {p:porId(id),l:atr[id].sort(function(x,y){return x.mes.localeCompare(y.mes)})}}).filter(function(x){return x.p}).sort(function(x,y){return y.l.length-x.l.length||x.p.nome.localeCompare(y.p.nome)}).forEach(function(x){
+    var tot=x.l.reduce(function(t,m){return t+num(m.valor)},0);
+    alertas.appendChild(junta(el('p'),el('b',x.p.nome+' '),selo('Atrasado'),el('div',x.l.map(function(m){return br(m.mes)}).join(', ')+' · '+reais(tot)),zap('Avisar',zapPessoa(x.p),msgCobranca(x.l[0],x.p)),botao('Abrir financeiro',function(){ir('financeiro')})))});
   dados.Mensalidades.filter(function(m){return !m.pagamento&&dados.Anexos.some(function(x){return x.tipo==='comprovante'&&x.ref===m.id})}).forEach(function(m){var p=porId(m.pessoa);if(!p)return;
     alertas.appendChild(junta(el('p'),el('b',p.nome+' '),selo('📎 Comprovante recebido','amar'),el('div',br(m.mes)+' · '+reais(m.valor)+' · conferir e dar baixa'),botao('Abrir financeiro',function(){ir('financeiro')})))});
-  if(alertas.children.length===1)alertas.appendChild(el('p','Nenhuma pendência urgente.'));
+  if(alertas.children.length===1)alertas.appendChild(el('p','Nenhuma mensalidade atrasada nem comprovante para conferir.'));
   var rc=junta(el('div',undefined,'c'),el('h2','🕒 Check-ins recentes'));
   pres.sort(function(a,b){return b.hora.localeCompare(a.hora)}).slice(0,8).forEach(function(x){rc.appendChild(el('p',(x.hora||'')+'  '+nome(x.pessoa)))});
   if(!pres.length)rc.appendChild(el('p','Ninguém registrado hoje.'));
