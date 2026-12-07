@@ -146,8 +146,31 @@ T.cart=function(){
   junta(c,f,el('h2',d.nome),el('p',[d.matricula,d.modalidade,d.modalidade2,d.turma].filter(Boolean).join(' · ')));
   if(typeof qrcode==='function'){var q=qrcode(0,'M');q.addData('AFLA:'+d.id);q.make();var i=el('img',undefined,'q');i.src=q.createDataURL(8,32);i.alt='QR Code';c.appendChild(i)}
   else c.appendChild(el('p','O gerador de QR Code não carregou. Verifique a internet.'));
-  c.appendChild(el('p','Apresente na entrada em toda aula, na tela do celular.','m'));
+  c.appendChild(el('p','Apresente na entrada em toda aula, na tela do celular ou impressa.','m'));
   t.appendChild(junta(el('div'),el('h1','Carteirinha')));t.appendChild(c);
+  t.appendChild(junta(el('div',undefined,'a'),botao('⬇️ Baixar carteirinha (10 x 7 cm)',baixarCarteira,'p')));
+};
+// Carteirinha em imagem, na proporção 10 x 7 cm (paisagem), para baixar e imprimir
+function baixarCarteira(){
+  if(typeof qrcode!=='function'){aviso('O gerador de QR Code não carregou. Verifique a internet.');return}
+  var cv=document.createElement('canvas');cv.width=1000;cv.height=700;var x=cv.getContext('2d');
+  function quebra(txt,max){var l=[''];String(txt).split(' ').forEach(function(p){var n=(l[l.length-1]+' '+p).trim();if(x.measureText(n).width>max&&l[l.length-1])l.push(p);else l[l.length-1]=n});return l}
+  function pintar(foto){
+    x.fillStyle='#fff';x.fillRect(0,0,1000,700);
+    x.fillStyle='#00874a';x.fillRect(0,0,1000,16);x.fillStyle='#d61f52';x.fillRect(0,16,1000,8);
+    x.fillStyle='#e8ecea';x.fillRect(30,50,220,293);
+    if(foto&&foto.width)x.drawImage(foto,30,50,220,293);else{x.fillStyle='#5d6b63';x.font='22px Arial';x.textAlign='center';x.fillText('sem foto',140,200)}
+    x.textAlign='left';var y=60,lg=$('marca');
+    if(lg&&lg.complete&&lg.naturalWidth){var w=300,h=lg.naturalHeight*w/lg.naturalWidth;x.drawImage(lg,285,45,w,h);y=45+h+40}
+    x.fillStyle='#101a14';x.font='bold 34px Arial';quebra(d.nome,340).forEach(function(l){x.fillText(l,285,y);y+=40});
+    x.font='23px Arial';quebra([d.matricula,d.modalidade,d.modalidade2].filter(Boolean).join(' · '),340).forEach(function(l){x.fillText(l,285,y);y+=30});
+    quebra([d.turma,d.turma2].filter(Boolean).join(' / '),340).forEach(function(l){x.fillText(l,285,y);y+=30});
+    var q=qrcode(0,'M');q.addData('AFLA:'+d.id);q.make();var n=q.getModuleCount(),m=Math.floor(340/n),ini=810-n*m/2;
+    x.fillStyle='#000';for(var i=0;i<n;i++)for(var j=0;j<n;j++)if(q.isDark(i,j))x.fillRect(ini+j*m,60+i*m,m,m);
+    x.fillStyle='#101a14';x.font='20px Arial';x.textAlign='center';x.fillText('Apresentar em toda aula, no celular ou impressa.',500,640);
+    cv.toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='carteirinha-'+d.matricula+'.png';document.body.appendChild(a);a.click();a.remove();aviso('Carteirinha baixada. Para imprimir em 10 x 7 cm, use tamanho real (100%).')},'image/png');
+  }
+  if(d.foto){var im=new Image();im.onload=function(){pintar(im)};im.onerror=function(){pintar(null)};im.src=d.foto}else pintar(null);
 };
 T.senha=function(){
   var t=$('tela'),f=el('form',undefined,'c');
