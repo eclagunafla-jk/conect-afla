@@ -313,7 +313,7 @@ function campo(c,v){
   var l=el('label',c[1]),i,t=c[2];
   if(Array.isArray(t)||t==='pessoa'||t==='professor'){
     i=el('select');
-    var ops=(t==='pessoa'||t==='professor')?[['','Escolha']].concat(dados.Pessoas.filter(function(p){return t!=='professor'||p.tipo==='Professor'}).sort(function(a,b){return a.nome.localeCompare(b.nome)}).map(function(p){return [p.id,p.nome]})):t.map(function(o){return [o,o||'Selecione']});
+    var ops=(t==='pessoa'||t==='professor')?[['','Escolha']].concat(dados.Pessoas.filter(function(p){return !ehEx(p)&&(t!=='professor'||p.tipo==='Professor')}).sort(function(a,b){return a.nome.localeCompare(b.nome)}).map(function(p){return [p.id,p.nome]})):t.map(function(o){return [o,o||'Selecione']});
     if(v&&!ops.some(function(o){return o[0]===v}))ops.push([v,v]);
     ops.forEach(function(o){var x=el('option',o[1]);x.value=o[0];i.appendChild(x)});
   }else if(t==='area'){i=el('textarea');i.rows=2;i.maxLength=600}else if(t==='areaG'){i=el('textarea');i.rows=7;i.maxLength=2200}
@@ -504,7 +504,7 @@ function aoVivo(){
 }
 function lerQr(){if(!gravandoQr)$('foto').click()}
 function registrarQr(t){
-  t=String(t).trim();var p=dados.Pessoas.filter(function(x){return 'AFLA:'+x.id===t||x.matricula===t.toUpperCase()})[0];
+  t=String(t).trim();var p=dados.Pessoas.filter(function(x){return !ehEx(x)&&('AFLA:'+x.id===t||x.matricula===t.toUpperCase())})[0];
   if(!p){aviso('Este QR Code não é de uma pessoa cadastrada.');return}
   if(p.situacao!=='Ativo'){aviso(p.nome+' está inativo.');return}
   if(gravandoQr)return;gravandoQr=true;var antes=diaMod;diaMod=mods(p).indexOf(antes)>=0?antes:'';marcar(p,'Sim',function(){gravandoQr=false});diaMod=antes;
@@ -765,7 +765,7 @@ function categoriaAluno(p){
 TELAS.fichas=function(){
   titulo('Alunos & Fichas');$('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Nova ficha',function(){ficha({})},'p'),botao('🔄 Renovar para 2027',telaRenovar,'w')));
   filtros(['Todos','2026','2027','Falta grupo']);
-  listaBusca(dados.Pessoas.filter(function(p){return filtro==='Todos'||(filtro==='Falta grupo'?(ehAtivoAluno(p)&&(p.noGrupoAluno!=='Sim'||(!maior(p)&&p.noGrupoResp!=='Sim'))):(p.ano||'2026')===filtro)}).sort(function(a,b){return a.nome.localeCompare(b.nome)}),function(p){return [p.nome,p.matricula,p.turma].concat(mods(p)).join(' ')},function(p){
+  listaBusca(dados.Pessoas.filter(function(p){return !ehEx(p)&&(filtro==='Todos'||(filtro==='Falta grupo'?(ehAtivoAluno(p)&&(p.noGrupoAluno!=='Sim'||(!maior(p)&&p.noGrupoResp!=='Sim'))):(p.ano||'2026')===filtro))}).sort(function(a,b){return a.nome.localeCompare(b.nome)}),function(p){return [p.nome,p.matricula,p.turma].concat(mods(p)).join(' ')},function(p){
     if(p.tipo==='Professor'){
       var ptu=(dados.ProfTurmas||[]).filter(function(x){return x.professor===p.id&&x.ano===hoje().slice(0,4)}).map(function(x){return x.turma+' ('+(num(x.divisao)||100)+'%)'});
       var kp=junta(el('div',undefined,'c'),foto(p),el('small',p.matricula),el('div'),el('b',p.nome),p.situacao==='Inativo'?junta(el('div'),selo('Inativo','cinza')):null,el('div','Professor'+(mods(p).length?' · '+mods(p).join(', '):'')),el('div','Telefone: '+(p.telefone||p.respWhatsapp||'—')),
@@ -1179,10 +1179,18 @@ function desenhar(){
   TELAS[aba]();
 }
 var ultimo='';
+// Quem saiu (Ex-aluno) some de todas as abas e listas; fica só em Ex-alunos e em Uniformes. Os dados continuam guardados na planilha.
+function esconderEx(d){
+  var ex={};(d.Pessoas||[]).forEach(function(p){if(ehEx(p))ex[p.id]=1});
+  Object.keys(d).forEach(function(k){
+    if(k==='Pessoas'||k==='Uniformes'||!Array.isArray(d[k]))return; // Uniformes continuam aparecendo
+    d[k]=d[k].filter(function(r){return !(r&&typeof r==='object'&&r.pessoa&&ex[r.pessoa])});
+  });
+}
 function atualizar(fim){
   var meu=token;
   servidor('carregar',[token],function(d){
-    if(meu!==token)return;var j=JSON.stringify(d),mudou=j!==ultimo;ultimo=j;dados=d;buscarFotos();
+    if(meu!==token)return;var j=JSON.stringify(d),mudou=j!==ultimo;ultimo=j;dados=d;esconderEx(d);buscarFotos();
     if(fim){fim();return}
     var f=document.activeElement,ocupado=f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName);
     if(!editando&&!ocupado&&mudou)desenhar();
