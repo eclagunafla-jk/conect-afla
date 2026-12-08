@@ -189,8 +189,28 @@ function enviarDoc(doc){
   i.onchange=function(){var f=i.files[0];if(!f)return;prepararArquivo(f,function(nome,mime,url){aviso('Enviando...');servidor('enviarDocumentoAluno',[token,doc,nome,mime,url.split(',')[1]],function(){aviso('Enviado! A secretaria vai conferir.');carregar(desenhar)})})};
   i.click();
 }
+function reduzirFoto(arq,fim){
+  var url=URL.createObjectURL(arq),img=new Image();
+  img.onload=function(){var c=el('canvas');c.width=240;c.height=320;var k=Math.max(240/img.width,320/img.height),w=img.width*k,h=img.height*k;c.getContext('2d').drawImage(img,(240-w)/2,(320-h)/2,w,h);URL.revokeObjectURL(url);
+    var q=0.8,x=c.toDataURL('image/jpeg',q);while(x.length>44000&&q>0.3){q-=0.1;x=c.toDataURL('image/jpeg',q)}fim(x)};
+  img.onerror=function(){aviso('Não consegui abrir a foto.')};img.src=url;
+}
+function cartaoFoto(){
+  var c=junta(el('div',undefined,'c'),el('h2','🖼️ Minha foto'));
+  if(d.foto){var im=el('img',undefined,'foto');im.src=d.foto;c.appendChild(im);c.appendChild(el('p','Sua foto já foi enviada. Para trocar, fale com a secretaria.','m'));return c}
+  c.appendChild(el('p','Envie uma foto do seu rosto (de frente, com boa luz). Atenção: você só pode enviar uma vez. Para trocar depois, só pela secretaria.','m'));
+  c.appendChild(botao('📷 Enviar minha foto',function(){var i=$('arq2');i.value='';i.accept='image/*';
+    i.onchange=function(){var f=i.files[0];i.accept='image/*,application/pdf';if(!f)return;
+      reduzirFoto(f,function(x){c.replaceChildren();var im2=el('img',undefined,'foto');im2.src=x;
+        junta(c,el('h2','🖼️ Minha foto'),im2,el('p','Confira a foto. Depois de confirmar, só a secretaria poderá trocar.','m'),junta(el('div',undefined,'a'),
+          botao('✅ Confirmar envio',function(){this.disabled=true;aviso('Enviando foto...');servidor('enviarFotoAluno',[token,x],function(){aviso('Foto enviada!');carregar(desenhar)},function(){desenhar()})},'p'),
+          botao('Escolher outra',function(){desenhar()})))})};
+    i.click()},'p'));
+  return c;
+}
 T.ficha=function(){
   var t=$('tela');t.appendChild(junta(el('div'),el('h1','Minha ficha'),el('p','Complete o que falta e envie a foto dos seus documentos. A secretaria confere tudo.','m')));
+  t.appendChild(cartaoFoto());
   if(d.faltam.length){
     var f=el('form',undefined,'c'),grupos={};f.appendChild(el('h2','Informações que faltam'));
     d.faltam.forEach(function(x){
