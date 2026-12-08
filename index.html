@@ -700,9 +700,9 @@ TELAS.financeiro=function(){
   titulo('Financeiro','Vôlei '+reais(preco('Vôlei'))+', Balé '+reais(preco('Balé'))+', Futsal '+(preco('Futsal')?reais(preco('Futsal')):'gratuito')+'. Clique no nome para abrir o cartão do aluno.');
   var mAt=hoje().slice(0,7),mAnt=mesAnterior(),rAnt=0,rAt=0,vencer=0,atras=0;
   dados.Mensalidades.forEach(function(m){
-    if(m.pagamento){var pm=m.pagamento.slice(0,7);if(pm===mAt)rAt+=num(m.valor);else if(pm===mAnt)rAnt+=num(m.valor)}
+    if(m.pagamento){var pm=String(m.mes).slice(0,7);if(pm===mAt)rAt+=num(m.valor);else if(pm===mAnt)rAnt+=num(m.valor)}
     else if(status(m)==='Atrasado')atras+=num(m.valor);else vencer+=num(m.valor)});
-  quadros([['Recebido no mês anterior',reais(rAnt)],['Recebido neste mês',reais(rAt)],['A vencer',reais(vencer)],['Em atraso',reais(atras)]]);
+  quadros([['Recebido mês anterior ('+mesRot(mAnt)+')',reais(rAnt)],['Recebido este mês ('+mesRot(mAt)+')',reais(rAt)],['A vencer',reais(vencer)],['Em atraso',reais(atras)]]);
   quadros([['Alunos ativos',String(alunos().length)],['Ex-alunos',String(dados.Pessoas.filter(ehEx).length)]]);
   $('tela').appendChild(botao('+ Cobrança avulsa',function(){novaMensalidade({})}));filtros(['Todos','Em atraso','A vencer']);
   var itens=agrupaPorAluno().filter(function(x){return x.atraso.length||x.avencer.length})
@@ -1460,7 +1460,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='18 (08/12/2026)';
+var VERSAO_TELA='19 (08/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
