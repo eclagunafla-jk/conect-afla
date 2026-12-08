@@ -20,7 +20,7 @@ button:active{transform:scale(.96)}button:disabled{opacity:.5}.p{background:var(
 .verde{background:#d5f5e3;color:#05603a}.verm{background:#fde0e6;color:#a30f3a}.amar{background:#fff0bd;color:#6b5000}.cinza{background:#e8ecea;color:#44514a}
 label{display:block;font-size:13px;font-weight:600;margin-bottom:10px}input{display:block;width:100%;font:inherit;font-weight:400;padding:10px;margin-top:4px;border:1px solid #bdc9c1;border-radius:10px;background:#fff;color:#101a14}
 .entrar{max-width:380px;margin:20px auto;background:#000;color:#fff;border-radius:22px;padding:24px;text-align:center}.entrar img{width:150px;max-width:60%}.entrar label{text-align:left}.entrar button{width:100%}
-.cart{text-align:center}.cart img.q{width:230px;max-width:100%;image-rendering:pixelated}.foto{width:120px;height:160px;object-fit:cover;border-radius:12px;background:#e8ecea}
+.aviso{background:#fff1f0;border:1px solid #e5484d;border-radius:12px;padding:10px;margin:8px 0}.cart{text-align:center}.cart img.q{width:230px;max-width:100%;image-rendering:pixelated}.foto{width:120px;height:160px;object-fit:cover;border-radius:12px;background:#e8ecea}
 #msg{position:fixed;left:16px;right:16px;bottom:86px;z-index:9;background:var(--k);color:#fff;padding:12px;border-radius:12px;text-align:center}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -97,6 +97,8 @@ T.inicio=function(){
   else c.appendChild(el('p','✅ Nenhuma mensalidade em atraso.'));
   if(prox)c.appendChild(el('p','Próxima: '+br(prox.mes)+' · '+reais(prox.valor)+' · vence em '+br(prox.vencimento)));
   c.appendChild(junta(el('div',undefined,'a'),botao('Ver e enviar comprovante',function(){ir('mens')},'p')));t.appendChild(c);
+  var recusados=d.mensalidades.filter(function(m){return m.aviso&&!m.pagamento});
+  if(recusados.length){var ca=junta(el('div',undefined,'c aviso'),el('h2','⚠️ Comprovante recusado'));recusados.forEach(function(m){ca.appendChild(el('p',br(m.mes)+': '+m.aviso))});ca.appendChild(junta(el('div',undefined,'a'),botao('Enviar o comprovante correto',function(){ir('mens')},'p')));t.appendChild(ca)}
   var np=pendenciasFicha();
   if(np){t.appendChild(junta(el('div',undefined,'c'),el('h2','📝 Sua ficha tem pendências'),el('p','Faltam '+np+' item(ns) entre informações e documentos. Você pode enviar tudo por aqui.'),junta(el('div',undefined,'a'),botao('Completar minha ficha',function(){ir('ficha')},'p'))))}
   var pend=[['docAluno','Documento do aluno'],['docResp','Documento do responsável'],['comprovante','Comprovante de endereço']].filter(function(x){return d[x[0]]!=='Recebido'&&d[x[0]]!=='Não se aplica'}).map(function(x){return x[1]});
@@ -113,6 +115,7 @@ T.mens=function(){
   d.mensalidades.forEach(function(m){
     var env=d.comprovantes.filter(function(x){return x.ref===m.id}),k=junta(el('div',undefined,'c'),el('b',br(m.mes)),
       el('div',reais(m.valor)+' · '+(m.pagamento?'pago em '+br(m.pagamento)+(m.forma?' ('+m.forma+')':''):'vence em '+br(m.vencimento))),selo(status(m)));
+    if(m.aviso&&!m.pagamento)k.appendChild(junta(el('div',undefined,'aviso'),el('b','⚠️ Comprovante recusado: '),el('span',m.aviso)));
     if(env.length&&!m.pagamento)k.appendChild(selo('📎 Comprovante enviado: em conferência','amar'));
     env.forEach(function(x){k.appendChild(el('div','Enviado em '+quando(x.quando)+' · '+x.nome,'m'))});
     if(!m.pagamento)k.appendChild(junta(el('div',undefined,'a'),botao('📎 Enviar comprovante',function(){anexar(m.id)},'p')));
