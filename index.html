@@ -117,7 +117,7 @@ function horarios(p){
     return cab+': '+(c[x[0]]||'horário a confirmar com a secretaria');
   }).join('\n')||'• a confirmar com a secretaria';
 }
-function msgBoasVindas(p,l){
+function msgBoasVindas(p,l,senha){
   var v=num(p.mensalidade);
   return (maior(p)?'Olá, '+String(p.nome).split(' ')[0]+'! '+inst()+' informa: o seu cadastro ('+p.matricula+') foi registrado.':'Olá! '+inst()+' informa: o cadastro de '+p.nome+' ('+p.matricula+') foi registrado.')+'\n📚 Ano letivo: '+(p.ano||'2026')+'\n\n'+
   '💰 '+(v?'Mensalidade: '+reais(v)+', vencimento todo dia '+(p.diaVencimento||10)+'. Pagamento por PIX, dinheiro ou cartão.'+pix():'Sem mensalidade (gratuito).')+
@@ -125,7 +125,9 @@ function msgBoasVindas(p,l){
   '🩺 O atestado médico tem validade de 7 meses.'+(p.atestadoValidade?' Renovar até '+br(p.atestadoValidade)+'.':'')+'\n\n'+
   '🎫 Carteirinha do aluno (apresentar em TODA aula, na tela do celular ou impressa):\n'+(l&&l.carteira?l.carteira:'enviaremos em PDF')+
   '\n\n📄 Regras do clube:\n'+(l&&l.regras?l.regras:'enviaremos em PDF')+
-  (linkPortal()?'\n\n🔗 Portal do aluno (mensalidades, horários e envio de comprovante):\n'+linkPortal()+'\nEntre com a matrícula '+p.matricula+' e a senha que a secretaria enviará.':'');
+  (senha===undefined?(linkPortal()?'\n\n🔗 Portal do aluno (mensalidades, horários e envio de comprovante):\n'+linkPortal()+'\nEntre com a matrícula '+p.matricula+' e a senha que a secretaria enviará.':''):
+  '\n\n🔗 Portal do aluno (mensalidades, uniforme, documentos e envio de comprovante de pagamento):\n'+(linkPortal()||'(link do portal)')+'\n🔑 Login (matrícula): '+p.matricula+'\n🔑 Senha: '+(senha||'a mesma que enviamos antes (se esqueceu, é só nos avisar)')+
+  '\n\nNo portal você anexa o comprovante de pagamento. Se pagar em cartão ou dinheiro, peça o recibo, tire uma foto e anexe no portal, assim evitamos cobrança duplicada.\n\nDúvidas, pode chamar.');
 }
 function msgPortal(p,senha,lk){
   return 'Olá! Nós da '+inst()+' agora temos um sistema para administrar melhor o clube/ONG.\n\n'+
@@ -163,12 +165,16 @@ function enviar(p){
   junta(a,botao('📄 Baixar carteirinha',function(){pdfCarteira(p)},'k'),botao('📄 Baixar regras',pdfRegras,'k'));
   if((p.ano||'2026')==='2026'&&ehAtivoAluno(p)){
     var mostrar=function(senha){
-      b.replaceChildren();var lk=linkPortal(),txt=msgPortal(p,senha,lk);
-      if(!lk)b.appendChild(el('small','⚠️ Não achei o endereço do portal. Abra "🔑 Portal do aluno" na lista, cole o link uma vez e volte aqui.'));
-      if(senha)b.appendChild(junta(el('div',undefined,'c'),el('b','Login: '+p.matricula),el('div','Senha: '+senha),el('small','A senha só aparece agora. Se sair desta tela, será preciso gerar outra.')));
-      junta(b,zapB(maior(p)?'Mensagem ao aluno':'Mensagem ao responsável',zapPessoa(p),txt));
-      if(p.telefone&&numeroZap(p.telefone)!==numeroZap(zapPessoa(p)))junta(b,zapB('Mensagem ao aluno',p.telefone,txt));
-      if(!numeroZap(zapPessoa(p)))b.appendChild(el('small','Cadastre um WhatsApp com DDD para enviar.'));
+      b.replaceChildren(el('p','Preparando carteirinha, regras e links...'));
+      prepararLinks(p,function(l){
+        b.replaceChildren();var lk=linkPortal(),txt=msgBoasVindas(p,l,senha||'');
+        if(!lk)b.appendChild(el('small','⚠️ Não achei o endereço do portal. Abra "🔑 Portal do aluno" na lista, cole o link uma vez e volte aqui.'));
+        if(!l.carteira||!l.regras)b.appendChild(el('small','Atenção: não consegui gerar '+(!l.carteira&&!l.regras?'os links':!l.carteira?'o link da carteirinha':'o link das regras')+'. Use os botões de PDF para enviar à parte.'));
+        if(senha)b.appendChild(junta(el('div',undefined,'c'),el('b','Login: '+p.matricula),el('div','Senha: '+senha),el('small','A senha só aparece agora. Se sair desta tela, será preciso gerar outra.')));
+        junta(b,zapB(maior(p)?'Mensagem ao aluno':'Mensagem ao responsável',zapPessoa(p),txt));
+        if(p.telefone&&numeroZap(p.telefone)!==numeroZap(zapPessoa(p)))junta(b,zapB('Mensagem ao aluno',p.telefone,txt));
+        if(!numeroZap(zapPessoa(p)))b.appendChild(el('small','Cadastre um WhatsApp com DDD para enviar.'));
+      });
     };
     var gerar=function(){
       b.replaceChildren(el('p','Gerando login e senha do portal...'));
@@ -877,7 +883,7 @@ TELAS.fichas=function(){
       return junta(kp,acoes('Pessoas',p,ap),autor(p))}
     var k=junta(el('div',undefined,'c'),foto(p),el('small',p.matricula),el('div'),el('b',p.nome),p.situacao==='Inativo'?junta(el('div'),selo('Inativo','cinza')):null,el('div','Categoria: '+categoriaAluno(p)),seloSaida(p),maior(p)?null:el('div','Responsável: '+(p.respNome||'—')),el('div','Telefone: '+(zapPessoa(p)||'—')));
     if(p.tipo==='Aluno'||p.tipo==='Sócio')k.appendChild(junta(el('div',undefined,'a'),el('small','Grupo do WhatsApp:'),botaoGrupo(p,'noGrupoAluno','Aluno'),botaoGrupo(p,'noGrupoResp','Responsável')));
-    if(ehAtivoAluno(p))k.appendChild(p.boasVindasEm?junta(el('div'),selo('✅ Boas-vindas enviada','verde'),el('small',' '+new Date(p.boasVindasEm).toLocaleDateString('pt-BR')+(p.boasVindasPor?' por '+p.boasVindasPor:''))):junta(el('div'),selo('⏳ Boas-vindas não enviada','amar')));
+    if(ehAtivoAluno(p))k.appendChild(p.boasVindasEm?junta(el('div'),selo('✅ Boas-vindas enviada','verde'),el('small',' '+(p.boasVindasEm==='antes'?'(enviada antes do controle)':new Date(p.boasVindasEm).toLocaleDateString('pt-BR')+(p.boasVindasPor?' por '+p.boasVindasPor:'')))):junta(el('div'),selo('⏳ Boas-vindas não enviada','amar')));
     var alerta=['doenca','alergiaMed','alergiaOutra','restricao','desmaio','remedio','cuidado'].some(function(c){return p[c]==='Sim'});if(alerta)k.appendChild(selo('⚕️ Atenção à saúde: ver ficha','verm'));
     var a=junta(el('div',undefined,'a'),botao('Ficha / editar',function(){ficha(p)},'k'),botao('💬 Boas-vindas e horários',function(){salvo(p,'Enviar para '+p.nome)},'w'),(p.tipo==='Aluno'||p.tipo==='Sócio')?botao('🔑 Portal do aluno',function(){acessoPortal(p)}):null,(ehAtivoAluno(p))?botao('👋 Aluno saiu',function(){darBaixa(p)}):null,botao('Boletim',function(){ir('boletim');if(aba==='boletim'){busca=p.nome;desenhar()}}),botao('Carteirinha',function(){editando=true;$('tela').replaceChildren(botao('Voltar',desenhar),el('p'),carteira(p));window.scrollTo(0,0)}));
     return junta(k,acoes('Pessoas',p,a),autor(p))});
@@ -1454,7 +1460,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='17 (08/12/2026)';
+var VERSAO_TELA='18 (08/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
