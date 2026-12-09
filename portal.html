@@ -90,6 +90,7 @@ function avisosHorario(){
 T.inicio=function(){
   var t=$('tela');
   t.appendChild(junta(el('div'),el('h1','Olá, '+primeiro(d.nome)+'!'),el('p',d.matricula+' · Ano letivo '+d.ano,'m')));
+  if(d.faltasMes>=3)t.appendChild(junta(el('div',undefined,'c aviso'),el('h2','⚠️ Atenção: você já tem '+d.faltasMes+' faltas'),el('p','Evite faltar ou você poderá perder a vaga.'),el('p','Faltou por um motivo justo, como doença? Envie a justificativa e o atestado, se tiver.','m'),junta(el('div',undefined,'a'),botao('Justificar faltas',function(){ir('faltas')},'p'))));
   var atras=d.mensalidades.filter(function(m){return status(m)==='Atrasado'}),tot=atras.reduce(function(s,m){return s+num(m.valor)},0);
   var prox=d.mensalidades.filter(function(m){return !m.pagamento&&m.vencimento>=hoje()}).sort(function(a,b){return a.vencimento.localeCompare(b.vencimento)})[0];
   var c=junta(el('div',undefined,'c'),el('h2','💰 Mensalidades'));
@@ -108,6 +109,35 @@ T.inicio=function(){
   t.appendChild(c2);
   var av=avisosHorario();if(av)t.appendChild(av);
   if(d.pix){var c3=junta(el('div',undefined,'c'),el('h2','🔑 Chave PIX'),el('p',d.pix),junta(el('div',undefined,'a'),botao('Copiar chave',function(){copiar(d.pix)})));t.appendChild(c3)}
+};
+// ---------- Faltas e justificativas ----------
+function enviarJust(data,motivo,f,ok,erro){
+  function manda(nome,mime,b64){servidor('enviarJustificativa',[token,data,motivo,nome,mime,b64],function(){aviso('Justificativa enviada! A secretaria vai analisar.');carregar(desenhar)},erro)}
+  if(!f){manda('','','');return}
+  if(f.type==='application/pdf'){if(f.size>5e6){aviso('PDF grande demais (máximo de 5 MB).');erro();return}var r=new FileReader();r.onload=function(){manda(f.name,f.type,r.result.split(',')[1])};r.readAsDataURL(f);return}
+  var u=URL.createObjectURL(f),m=new Image();
+  m.onload=function(){var k=Math.min(1,1600/Math.max(m.width,m.height)),c=el('canvas');c.width=m.width*k;c.height=m.height*k;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(m,0,0,c.width,c.height);URL.revokeObjectURL(u);manda(f.name.replace(/\.\w+$/,'')+'.jpg','image/jpeg',c.toDataURL('image/jpeg',0.8).split(',')[1])};
+  m.onerror=function(){aviso('Envie uma foto ou um PDF.');erro()};m.src=u;
+}
+T.faltas=function(){
+  var t=$('tela');t.appendChild(junta(el('div'),el('h1','Faltas'),el('p','Suas faltas dos últimos 45 dias. Faltou por um motivo justo (doença, atestado, família)? Envie a justificativa e a secretaria pode abonar a falta.','m')));
+  if(d.faltasMes>=3)t.appendChild(junta(el('div',undefined,'c aviso'),el('b','⚠️ Atenção: você já tem '+d.faltasMes+' faltas neste mês. Evite faltar ou poderá perder a vaga.')));
+  d.faltas.forEach(function(f){
+    var k=junta(el('div',undefined,'c'),el('b','Falta de '+br(f.data)));
+    if(f.status==='Abonada')junta(k,selo('✅ Abonada','verde'),f.resposta?el('div',f.resposta,'m'):null);
+    else if(f.status==='Pendente')junta(k,selo('Justificativa em análise','amar'),el('div','Motivo enviado: '+f.motivo,'m'));
+    else{
+      if(f.status==='Recusada')junta(k,selo('Justificativa recusada','verm'),el('div',(f.resposta||'Fale com a secretaria.'),'m'));
+      var box=el('div'),bt=botao('✍️ Justificar esta falta',function(){
+        bt.hidden=true;var ta=el('textarea');ta.rows=3;ta.style.cssText='width:100%;padding:10px;border:1px solid #cfd6d0;border-radius:10px;font:inherit';ta.placeholder='Explique o motivo da falta';ta.maxLength=400;
+        var l2=el('label','Atestado ou comprovante (foto ou PDF, se tiver)'),fi=el('input');fi.type='file';fi.accept='image/*,application/pdf';l2.appendChild(fi);
+        var ok=botao('Enviar justificativa',function(){if(ta.value.trim().length<3){aviso('Escreva o motivo da falta.');return}ok.disabled=true;enviarJust(f.data,ta.value,fi.files[0],null,function(){ok.disabled=false})},'p');
+        junta(box,ta,l2,junta(el('div',undefined,'a'),ok,botao('Cancelar',function(){box.replaceChildren();bt.hidden=false})))},'p');
+      junta(k,junta(el('div',undefined,'a'),bt),box);
+    }
+    t.appendChild(k);
+  });
+  if(!d.faltas.length)t.appendChild(el('p','✅ Nenhuma falta registrada nos últimos 45 dias. Continue assim!'));
 };
 T.mens=function(){
   var t=$('tela');t.appendChild(junta(el('div'),el('h1','Mensalidades'),el('p','Enviou o pagamento? Anexe o comprovante. A secretaria confere e dá baixa.','m')));
@@ -247,7 +277,7 @@ T.senha=function(){
 };
 
 // ---------- Navegação ----------
-var MENU=[['inicio','🏠','Início'],['mens','💰','Pagamentos'],['aulas','📅','Aulas'],['ficha','📝','Minha ficha'],['docs','📄','Documentos'],['cart','🎫','Carteirinha'],['senha','🔑','Conta']];
+var MENU=[['inicio','🏠','Início'],['mens','💰','Pagamentos'],['aulas','📅','Aulas'],['faltas','🗓️','Faltas'],['ficha','📝','Minha ficha'],['docs','📄','Documentos'],['cart','🎫','Carteirinha'],['senha','🔑','Conta']];
 function ir(n){aba=n;desenhar();window.scrollTo(0,0)}
 function desenhar(){
   if(!d)return;$('tela').replaceChildren();$('menu').replaceChildren();
