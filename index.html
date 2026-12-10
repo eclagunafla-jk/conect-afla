@@ -81,7 +81,12 @@ var hoje=function(){return local(new Date()).slice(0,10)};
 var hora=function(){return local(new Date()).slice(11,16)};
 var br=function(d){return d?String(d).split('-').reverse().join('/'):''};
 var quando=function(d){return d?new Date(d).toLocaleString('pt-BR'):''};
-var num=function(v){return Number(String(v||0).replace(',','.'))||0};
+var num=function(v){var t=String(v||0);if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');return Number(t)||0};
+var moedaTxt=function(v){var t=String(v==null?'':v).trim();if(t==='')return '';var n=num(t);return n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')};
+var moedaNum=function(t){t=String(t||'').trim();if(!/\d/.test(t))return '';return String(num(t))};
+function mascaraMoeda(i){i.type='text';i.inputMode='numeric';i.placeholder='0,00';i.dataset.money='1';
+  i.oninput=function(){var d=i.value.replace(/\D/g,'').replace(/^0+(?=\d)/g,'');if(!d){i.value='';return}while(d.length<3)d='0'+d;var c=d.slice(-2),r=d.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,'.');i.value=r+','+c;if(i.onmoeda)i.onmoeda()};
+  if(i.value)i.value=moedaTxt(i.value);return i}
 var reais=function(v){return num(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
 var porId=function(i){return dados.Pessoas.filter(function(p){return p.id===i})[0]};
 var nome=function(i){var p=porId(i);return p?p.nome:'(não encontrada)'};
@@ -327,7 +332,7 @@ var FICHA_PROF=[
  ['Pagamento',[['percProf','Porcentagem deste professor sobre as mensalidades pagas (%). Deixe vazio para usar o padrão do sistema (Configurações).','number'],['obs','Observações','area']]]
 ];
 var FICHA=[
- ['Inscrição e aluno',[['nome','Nome completo *'],['telefone','Telefone do aluno','tel','par'],['tipo','Tipo *',['Aluno','Sócio','Voluntário']],['ano','Ano letivo da matrícula',['2026','2027','2028']],['dataInscricao','Data da inscrição','date'],['modalidade','Modalidade 1: qual?',MODS],['turma','Categoria / turma da modalidade 1',TURMAS],['modalidade2','Modalidade 2: qual?',MODS],['turma2','Categoria / turma da modalidade 2',TURMAS],['nascimento','Data de nascimento *','date'],['cpf','CPF do aluno'],['titulo','Título de eleitor do aluno'],['tituloZona','Zona'],['tituloSecao','Seção'],['sexo','Sexo',['','Feminino','Masculino','Outro / prefiro não informar']],['sangue','Tipo sanguíneo (com Rh)',['','A+','A-','B+','B-','AB+','AB-','O+','O-','Não sabe']],['altura','Altura (m)'],['peso','Peso (kg)'],['email','E-mail'],['cep','CEP (digite e o endereço aparece)'],['endereco','Rua'],['numeroEnd','Número'],['complemento','Complemento'],['bairro','Bairro'],['cidade','Cidade / UF'],['escola','Escola'],['serie','Ano / série']]],
+ ['Inscrição e aluno',[['nome','Nome completo *'],['telefone','Telefone do aluno','tel','par'],['tipo','Tipo *',['Aluno','Sócio','Voluntário']],['ano','Ano letivo da matrícula',['2026','2027','2028']],['dataInscricao','Data da inscrição','date'],['modalidade','Modalidade 1: qual?',MODS],['turma','Categoria / turma da modalidade 1',TURMAS],['modalidade2','Modalidade 2: qual?',MODS],['turma2','Categoria / turma da modalidade 2',TURMAS],['nascimento','Data de nascimento *','date'],['cpf','CPF do aluno'],['titulo','Título de eleitor do aluno'],['tituloZona','Zona'],['tituloSecao','Seção'],['sexo','Sexo',['','Feminino','Masculino','Outro / prefiro não informar']],['sangue','Tipo sanguíneo (com Rh)',['','A+','A-','B+','B-','AB+','AB-','O+','O-','Não sabe']],['altura','Altura (m)'],['peso','Peso (kg)'],['email','E-mail'],['cep','CEP (digite e o endereço aparece)'],['endereco','Rua'],['numeroEnd','Número'],['complemento','Complemento'],['bairro','Bairro'],['cidade','Cidade / UF'],['escola','Escola'],['serie','Ano / série na escola',['','1º ano do Ensino Fundamental','2º ano do Ensino Fundamental','3º ano do Ensino Fundamental','4º ano do Ensino Fundamental','5º ano do Ensino Fundamental','6º ano do Ensino Fundamental','7º ano do Ensino Fundamental','8º ano do Ensino Fundamental','9º ano do Ensino Fundamental','1º ano do Ensino Médio','2º ano do Ensino Médio','3º ano do Ensino Médio']]]],
  ['Responsável legal',[['respNome','Nome completo'],['respWhatsapp','WhatsApp (com DDD)','tel','par'],['parentesco','Parentesco',['','Pai/Mãe','Avó/Avô','Aluno maior']],['respCpf','CPF do responsável'],['respTitulo','Título de eleitor do responsável'],['respZona','Zona'],['respSecao','Seção'],['respAlternativo','Telefone alternativo','tel'],['respEmail','E-mail'],['respEndereco','Rua, se diferente']]],
  ['Contatos de emergência',[['emergResp','O 1º contato de emergência é o responsável? (usa os mesmos dados)',['','Sim','Não']],['emerg1Nome','1º contato'],['emerg1Parentesco','Parentesco'],['emerg1Tel','Telefone','tel'],['emerg2Nome','2º contato'],['emerg2Parentesco','Parentesco'],['emerg2Tel','Telefone','tel']]],
  ['Saúde e cuidados',[].concat(perg('doenca','Doença ou condição que exija atenção?'),perg('alergiaMed','Alergia a medicamentos?'),perg('alergiaOutra','Alergia a alimentos ou substâncias?'),perg('restricao','Restrição médica à atividade física?'),perg('desmaio','Já teve desmaio, convulsão, asma ou falta de ar?'),perg('lesao','Lesão importante ou cirurgia?'),perg('remedio','Usa medicamento contínuo? (nome e dose)'),[['remedioHorario','Horários e forma de uso','area']],perg('cuidado','Precisa de cuidado especial nos treinos?'),perg('plano','Possui plano de saúde?'))],
@@ -335,7 +340,7 @@ var FICHA=[
  ['Saída de menores',[['saida','Saída *',['','Pode sair desacompanhado','Só com responsável ou pessoa autorizada']],['saidaObs','Por quem foi autorizado (nome e parentesco de quem pode buscar)','area']]],
  ['Declarações e autorizações',[].concat(perg('autEmergencia','Autoriza contato e atendimento de urgência?'),perg('autImagem','Autoriza fotos e vídeos institucionais?'))],
  ['Documentação',[['docAluno','Documento do aluno',DOC],['docResp','Documento do responsável',DOC],['comprovante','Comprovante de endereço',DOC],['atestado','Atestado médico',DOC],['atestadoData','Atestado recebido em','date'],['atestadoValidade','Renovar até (calculado: 7 meses, avisa 15 dias antes)','date']]],
- ['Mensalidade (criada automaticamente todo mês)',[['mensalidade','Valor mensal (vazio = calcular)','number'],['diaVencimento','Dia do vencimento','number'],['bolsa','Bolsa (% de desconto)','number'],['bolsaAte','Bolsa válida até','date'],['obs','Observações','area']]]
+ ['Mensalidade (criada automaticamente todo mês)',[['mensalidade','Valor mensal (vazio = calcular)','money'],['diaVencimento','Dia do vencimento','number'],['bolsa','Bolsa (% de desconto)','number'],['bolsaAte','Bolsa válida até','date'],['obs','Observações','area']]]
 ];
 function campo(c,v){
   var l=el('label',c[1]),i,t=c[2];
@@ -345,8 +350,8 @@ function campo(c,v){
     if(v&&!ops.some(function(o){return o[0]===v}))ops.push([v,v]);
     ops.forEach(function(o){var x=el('option',o[1]);x.value=o[0];i.appendChild(x)});
   }else if(t==='area'){i=el('textarea');i.rows=2;i.maxLength=600}else if(t==='areaG'){i=el('textarea');i.rows=7;i.maxLength=2200}
-  else{i=el('input');i.type=t||'text';if(t==='number'){i.step='0.01';i.min='0'}}
-  i.name=c[0];if(v)i.value=v;l.appendChild(i);return l;
+  else{i=el('input');i.type=t==='money'?'text':(t||'text');if(t==='number'){i.step='0.01';i.min='0'}}
+  i.name=c[0];if(v)i.value=v;if(t==='money')mascaraMoeda(i);l.appendChild(i);return l;
 }
 function formulario(titulo,secoes,v,salvarF,extra){
   editando=true;var f=el('form');f.appendChild(el('h1',titulo));if(extra)f.appendChild(extra);
@@ -357,7 +362,7 @@ function formulario(titulo,secoes,v,salvarF,extra){
   var ok=el('button','Salvar','p'),a=junta(el('div',undefined,'a semimp'),ok,botao('Cancelar',desenhar));f.appendChild(a);
   f.onsubmit=function(ev){
     ev.preventDefault();ok.disabled=true;var r={};
-    secoes.forEach(function(s){s[1].forEach(function(c){r[c[0]]=f.elements.namedItem(c[0]).value})});
+    secoes.forEach(function(s){s[1].forEach(function(c){var vv=f.elements.namedItem(c[0]).value;r[c[0]]=c[2]==='money'?moedaNum(vv):vv})});
     salvarF(r,function(){ok.disabled=false});
   };
   $('tela').replaceChildren(f);window.scrollTo(0,0);return a;
@@ -438,12 +443,12 @@ function salvo(p,tit){
   window.scrollTo(0,0);
 }
 var FORMS={
- Mensalidades:[['pessoa','Pessoa *','pessoa'],['mes','Mês de referência *','month'],['valor','Valor (R$) *','number'],['vencimento','Vencimento *','date'],['pagamento','Data do pagamento (vazio = não pago)','date'],['forma','Forma de pagamento',['','PIX','Dinheiro','Cartão']],['obs','Observações','area']],
- Uniformes:[['pessoa','Pessoa *','pessoa'],['tamanho','Tamanho *',['','4','6','8','10','12','14','16','PP','P','M','G','GG','XG']],['numero','Número da camisa'],['apelido','Apelido na camisa'],['valorTotal','Valor do uniforme (R$) *','number'],['valorPago','Valor já pago (R$)','number'],['dataPedido','Data da encomenda *','date'],['entregue','Entregue?',['Não','Sim']],['obs','Observações','area']],
+ Mensalidades:[['pessoa','Pessoa *','pessoa'],['mes','Mês de referência *','month'],['valor','Valor (R$) *','money'],['vencimento','Vencimento *','date'],['pagamento','Data do pagamento (vazio = não pago)','date'],['forma','Forma de pagamento',['','PIX','Dinheiro','Cartão']],['obs','Observações','area']],
+ Uniformes:[['pessoa','Pessoa *','pessoa'],['tamanho','Tamanho *',['','4','6','8','10','12','14','16','PP','P','M','G','GG','XG']],['numero','Número da camisa'],['apelido','Apelido na camisa'],['valorTotal','Valor do uniforme (R$) *','money'],['valorPago','Valor já pago (R$)','money'],['dataPedido','Data da encomenda *','date'],['entregue','Entregue?',['Não','Sim']],['obs','Observações','area']],
  Boletins:[['pessoa','Aluno *','pessoa'],['ano','Ano *','number'],['regime','Boletim *',['','Bimestral','Trimestral','Semestral']],['periodo','Período *',['','1º','2º','3º','4º','Final']],['resultado','Como está *',['','Apto','Regular','Ruim']],['obs','Observações','area']],
  Alteracoes:[['turma','Turma *',TURMAS],['data','Dia da aula alterada *','date'],['horarioNovo','Para qual horário foi *','time'],['horarioAnterior','Horário anterior','time'],['motivo','Motivo','area']],
  Agenda:[['data','Data *','date'],['inicio','Início *','time'],['fim','Fim *','time'],['espaco','Espaço *',['','Quadra AFLA','Salão AFLA','Poliesportivo','Outro']],['espacoOutro','Local / espaço (escreva qual) *'],['atividade','Atividade *'],['responsavel','Responsável']],
- ProfAdiantamentos:[['professor','Professor *','professor'],['data','Data do adiantamento *','date'],['valor','Valor (R$) *','number'],['mes','Descontar no fechamento do mês','month'],['obs','Observações','area']],
+ ProfAdiantamentos:[['professor','Professor *','professor'],['data','Data do adiantamento *','date'],['valor','Valor (R$) *','money'],['mes','Descontar no fechamento do mês','month'],['obs','Observações','area']],
  Turmas:[['nome','Nome da turma * (igual ao da ficha do aluno)'],['modalidade','Modalidade',['Vôlei','Balé','Futsal','Outra']],['ano','Ano letivo *',['2026','2027','2028']],['dias','Dias da semana (ex.: Segunda e Quarta)'],['horario','Horário (ex.: 14:00 às 15:30)'],['local','Local / espaço (ex.: Quadra AFLA)'],['professor','Professor(a)']]
 };
 function editar(t,r,titulo){
@@ -1402,7 +1407,7 @@ TELAS.agenda=function(){
 };
 TELAS.config=function(){
   titulo('Configurações & Backup','Você entrou como '+eu.nome);var t=$('tela'),adm=eu.perfil==='admin';
-  var CFG=[['instituicao','Nome da instituição'],['pix','Chave PIX (vai na cobrança)'],['linkSistema','Endereço do Portal do Aluno (cole o link /exec ou o link curto; vai na mensagem de acesso)'],['linkVideoPortal','Link do vídeo de como usar o portal (YouTube ou Drive; vai nas mensagens de boas-vindas e de acesso)'],['valorVolei','Mensalidade do Vôlei (R$)','number'],['valorBale','Mensalidade do Balé (R$)','number'],['valorFutsal','Mensalidade do Futsal (R$, 0 = gratuito)','number'],['desconto','Desconto para 2 modalidades pagas (%)','number'],['emailDivulgacao','E-mails que recebem o lembrete diário de divulgação (separe por vírgula)'],['percentualProf','Porcentagem padrão do professor sobre a mensalidade (%). Vale para todos; cada professor pode ter a sua própria na ficha dele. Se vazio: 50','number'],['horarioVolei','Horário geral do Vôlei (usado se a turma não tiver horário cadastrado)','area'],['horarioBale','Horário geral do Balé','area'],['horarioFutsal','Horário geral do Futsal','area']];
+  var CFG=[['instituicao','Nome da instituição'],['pix','Chave PIX (vai na cobrança)'],['linkSistema','Endereço do Portal do Aluno (cole o link /exec ou o link curto; vai na mensagem de acesso)'],['linkVideoPortal','Link do vídeo de como usar o portal (YouTube ou Drive; vai nas mensagens de boas-vindas e de acesso)'],['valorVolei','Mensalidade do Vôlei (R$)','money'],['valorBale','Mensalidade do Balé (R$)','money'],['valorFutsal','Mensalidade do Futsal (R$, 0,00 = gratuito)','money'],['desconto','Desconto para 2 modalidades pagas (%)','number'],['emailDivulgacao','E-mails que recebem o lembrete diário de divulgação (separe por vírgula)'],['percentualProf','Porcentagem padrão do professor sobre a mensalidade (%). Vale para todos; cada professor pode ter a sua própria na ficha dele. Se vazio: 50','number'],['horarioVolei','Horário geral do Vôlei (usado se a turma não tiver horário cadastrado)','area'],['horarioBale','Horário geral do Balé','area'],['horarioFutsal','Horário geral do Futsal','area']];
   var c=junta(el('div',undefined,'c'),el('h2','Dados do clube'));
   CFG.forEach(function(x){c.appendChild(el('div',x[1]+': '+(dados.Config[x[0]]||'não informado')))});
   var a=el('div',undefined,'a');if(adm)a.appendChild(botao('Editar dados, preços e horários',function(){formulario('Dados do clube',[['Dados',CFG]],Object.assign({instituicao:inst()},dados.Config),function(v,falha){servidor('salvarConfig',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)})},'p'));
@@ -1498,20 +1503,20 @@ function renderFech(area,r,profId,mes,soLeitura,reload){
   var dInp,mInp,oInp,tot=el('b');
   if(!soLeitura&&!pago){
     var f=el('div',undefined,'campos'),l1=el('label','Desconto (R$)'),l2=el('label','Motivo do desconto'),l3=el('label','Observações');
-    dInp=el('input');dInp.type='number';dInp.step='0.01';dInp.min='0';dInp.value=s?s.desconto:'';mInp=el('input');mInp.maxLength=200;mInp.value=s?s.descontoMotivo:'';oInp=el('input');oInp.maxLength=300;oInp.value=s?s.obs:'';
+    dInp=el('input');dInp.value=s?s.desconto:'';mascaraMoeda(dInp);mInp=el('input');mInp.maxLength=200;mInp.value=s?s.descontoMotivo:'';oInp=el('input');oInp.maxLength=300;oInp.value=s?s.obs:'';
     l1.appendChild(dInp);l2.appendChild(mInp);l3.appendChild(oInp);junta(f,l1,l2,l3);resumo.appendChild(f);
   }else if(s){resumo.appendChild(linhaTot('Desconto'+(s.descontoMotivo?' ('+s.descontoMotivo+')':''),num(s.desconto),true))}
   resumo.appendChild(linhaTot('Adiantamentos descontados neste mês',r.totalAdiantamentos,true));
   r.adiantamentos.forEach(function(a){resumo.appendChild(el('small',br(a.data)+' · '+reais(a.valor)+(a.obs?' · '+a.obs:'')))});
   var calcTot=function(){var d=dInp?num(dInp.value):(s?num(s.desconto):0);tot.textContent='Total a pagar ao professor: '+reais(c.bruto-d-r.totalAdiantamentos)};
-  calcTot();if(dInp)dInp.oninput=calcTot;
+  calcTot();if(dInp)dInp.onmoeda=calcTot;
   resumo.appendChild(el('p'));resumo.appendChild(tot);area.insertBefore(resumo,area.children[2]);
   if(s&&!pago&&(num(s.bruto)!==c.bruto||num(s.adiantamentos)!==r.totalAdiantamentos))
     resumo.appendChild(el('p','⚠️ Os valores mudaram desde o último fechamento (pagamento de aluno ou adiantamento novo). Feche o mês de novo para atualizar.','m'));
   if(!soLeitura){
     if(pago)resumo.appendChild(el('p','Mês já pago. Para refazer o fechamento, abra "Registrar pagamento" e marque "Não".','m'));
     else resumo.appendChild(botao('🔒 Fechar mês do professor',function(){var b=this;b.disabled=true;
-      servidor('fecharMesProfessor',[token,profId,mes,dInp.value||0,mInp.value,oInp.value],function(){aviso('Mês fechado');reload()},function(){b.disabled=false})},'p'));
+      servidor('fecharMesProfessor',[token,profId,mes,moedaNum(dInp.value)||0,mInp.value,oInp.value],function(){aviso('Mês fechado');reload()},function(){b.disabled=false})},'p'));
   }
   var pg=junta(el('div',undefined,'c'),el('h2','Pagamento ao professor'));
   if(!s)pg.appendChild(el('p',soLeitura?'A coordenação ainda não fechou este mês. Os valores acima são uma prévia.':'Feche o mês para poder registrar o pagamento.','m'));
@@ -1519,7 +1524,7 @@ function renderFech(area,r,profId,mes,soLeitura,reload){
     pg.appendChild(el('p',pago?'✅ Pago: '+reais(s.valorPago)+' em '+br(s.dataPagamento):'⏳ Ainda não pago. Valor fechado: '+reais(s.liquido)));
     pg.appendChild(el('small','Fechado em '+quando(s.fechadoEm)+' por '+s.preenchidoPor));
     if(!soLeitura)pg.appendChild(junta(el('div',undefined,'a'),botao('Registrar pagamento',function(){
-      formulario('Pagamento do professor — '+mesRot(mes),[['Pagamento',[['pago','Pagou?',['Sim','Não']],['valorPago','Valor pago (R$)','number'],['dataPagamento','Data do pagamento','date'],['obs','Observações','area']]]],
+      formulario('Pagamento do professor — '+mesRot(mes),[['Pagamento',[['pago','Pagou?',['Sim','Não']],['valorPago','Valor pago (R$)','money'],['dataPagamento','Data do pagamento','date'],['obs','Observações','area']]]],
         {pago:'Sim',valorPago:s.valorPago||s.liquido,dataPagamento:s.dataPagamento||hoje(),obs:s.obs},
         function(v,falha){servidor('pagarProfessor',[token,s.id,v.pago,v.valorPago,v.dataPagamento,v.obs],function(){aviso('Salvo');editando=false;desenhar()},falha)})},'p')));
   }
@@ -1800,7 +1805,7 @@ function bolSt(b){
   return {t:'Vence em '+d+' dias ('+br(b.vencimento)+')',c:'cinza',k:'',o:'emdia'};
 }
 function boletoForm(r){
-  formulario(r.id?'Boleto: '+r.descricao:'Novo boleto a pagar',[['Boleto',[['descricao','O que é (ex.: conta de luz, aluguel) *'],['fornecedor','Quem recebe (empresa ou pessoa)'],['valor','Valor (R$)','number'],['vencimento','Data de vencimento *','date'],['obs','Observações','area']]]],r,function(v,falha){
+  formulario(r.id?'Boleto: '+r.descricao:'Novo boleto a pagar',[['Boleto',[['descricao','O que é (ex.: conta de luz, aluguel) *'],['fornecedor','Quem recebe (empresa ou pessoa)'],['valor','Valor (R$)','money'],['vencimento','Data de vencimento *','date'],['obs','Observações','area']]]],r,function(v,falha){
     if(!v.descricao.trim()||!v.vencimento){aviso('Preencha o que é e a data de vencimento.');falha();return}
     gravar('Boletos',r,v,falha,function(res){aviso('Salvo. Agora anexe o boleto (PDF ou foto).');desenhar()});
   });
@@ -2057,7 +2062,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='31 (10/12/2026)';
+var VERSAO_TELA='32 (10/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
