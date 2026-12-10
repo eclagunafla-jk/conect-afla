@@ -144,7 +144,7 @@ T.mens=function(){
   if(d.pix)t.appendChild(junta(el('div',undefined,'c'),el('b','Chave PIX: '),el('span',d.pix),junta(el('div',undefined,'a'),botao('Copiar chave',function(){copiar(d.pix)}))));
   d.mensalidades.forEach(function(m){
     var env=d.comprovantes.filter(function(x){return x.ref===m.id}),k=junta(el('div',undefined,'c'),el('b',br(m.mes)),
-      el('div',reais(m.valor)+' · '+(m.pagamento?'pago em '+br(m.pagamento)+(m.forma?' ('+m.forma+')':''):'vence em '+br(m.vencimento))),selo(status(m)));
+      el('div',m.forma==='Isento'?'Isento neste mês (nada a pagar)':reais(m.valor)+' · '+(m.pagamento?'pago em '+br(m.pagamento)+(m.forma?' ('+m.forma+')':''):'vence em '+br(m.vencimento))),m.forma==='Isento'?selo('Isento'):selo(status(m)));
     if(m.aviso&&!m.pagamento)k.appendChild(junta(el('div',undefined,'aviso'),el('b','⚠️ Comprovante recusado: '),el('span',m.aviso)));
     if(env.length&&!m.pagamento)k.appendChild(selo('📎 Comprovante enviado: em conferência','amar'));
     env.forEach(function(x){k.appendChild(el('div','Enviado em '+quando(x.quando)+' · '+x.nome,'m'))});

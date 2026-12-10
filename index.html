@@ -1106,8 +1106,16 @@ TELAS.financeiro=function(){
     return finAberto===x.p.id?junta(el('div'),linha,cartaoFin(x)):linha});
 };
 // Aba da recepção: quem cobrar e comprovantes. Sem valores, sem totais e sem dar baixa.
+function botaoIsentar(p,mes,desfazer){
+  var b=botao(desfazer?'↩️ Desfazer isenção':'🚫 Isentar este mês',function(){
+    var rot=desfazer?'Confirmar: desfazer isenção':'Confirmar isenção de '+mesRot(mes);
+    if(b.textContent!==rot){b.textContent=rot;return}
+    b.disabled=true;servidor('isentarMensalidade',[token,p.id,mes,!!desfazer],function(){aviso(desfazer?'Isenção desfeita.':'Isentado: ninguém vai cobrar este mês.');atualizar(desenhar)},function(){b.disabled=false;b.textContent=desfazer?'↩️ Desfazer isenção':'🚫 Isentar este mês'});
+  });
+  return b;
+}
 TELAS.cobranca=function(){
-  titulo('Cobrança','Cada aluno mostra o mês atual e os 2 anteriores (pago, a vencer ou atrasado). Envie a cobrança, anexe o comprovante e dê baixa quando o aluno pagar.');
+  titulo('Cobrança','Cada aluno mostra o mês atual e os 2 anteriores (pago, a vencer ou atrasado). Envie a cobrança, anexe o comprovante e dê baixa quando o aluno pagar. Se o aluno estiver isento do mês, toque em "Isentar este mês": o mês some da cobrança para todos.');
   filtroMC();var mesAt=hoje().slice(0,7);
   var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)}).map(function(x){x.mesAtual=x.avencer.filter(function(m){return m.mes===mesAt});return x}).filter(function(x){return x.atraso.length||x.mesAtual.length}).sort(function(x,y){return y.atraso.length-x.atraso.length||x.p.nome.localeCompare(y.p.nome)});
   $('tela').appendChild(el('p',itens.filter(function(x){return x.atraso.length}).length+' aluno(s) com mensalidade atrasada','m'));
@@ -1117,11 +1125,13 @@ TELAS.cobranca=function(){
     var linhas=x.lista.filter(function(m){return janela.indexOf(m.mes)>=0||status(m)==='Atrasado'}).sort(function(a,b){return a.mes.localeCompare(b.mes)});
     janela.forEach(function(jm){if(!linhas.some(function(m){return m.mes===jm}))linhas.push({semCobranca:true,mes:jm})});
     linhas.sort(function(a,b){return a.mes.localeCompare(b.mes)}).forEach(function(m){
-      if(m.semCobranca){k.appendChild(junta(el('div',undefined,'a'),el('span',mesRot(m.mes)+' · '),selo('sem cobrança lançada','cinza')));return}
-      var st=status(m),atr=st==='Atrasado',valor=num(m.valor)||num(x.p.mensalidade);
+      if(m.semCobranca){k.appendChild(junta(el('div',undefined,'a'),el('span',mesRot(m.mes)+' · '),selo('sem cobrança lançada','cinza'),botaoIsentar(x.p,m.mes)));return}
+      var st=status(m),atr=st==='Atrasado',valor=m.forma==='Isento'?num(m.valorOriginal):(num(m.valor)||num(x.p.mensalidade));
       var a=junta(el('div',undefined,'a'),el('span',mesRot(m.mes)+' · '+reais(valor)+' · '),
-        st==='Pago'?selo('Pago em '+br(m.pagamento),'verde'):selo(atr?'Atrasado (venceu em '+br(m.vencimento)+')':'A vencer (vence em '+br(m.vencimento)+')',atr?'verm':'amar'));
+        m.forma==='Isento'?selo('Isento neste mês','azul'):st==='Pago'?selo('Pago em '+br(m.pagamento),'verde'):selo(atr?'Atrasado (venceu em '+br(m.vencimento)+')':'A vencer (vence em '+br(m.vencimento)+')',atr?'verm':'amar'));
+      if(m.forma==='Isento')a.appendChild(botaoIsentar(x.p,m.mes,true));
       if(st!=='Pago'){
+        a.appendChild(botaoIsentar(x.p,m.mes));
         var zc=zapPessoa(x.p)?zap('Cobrar',zapPessoa(x.p),msgCobranca(m,x.p,true)):null;if(zc)a.appendChild(zc);
         a.appendChild(botaoPago(m,a));
         a.appendChild(botao('📎 Anexar comprovante',function(){anexar('comprovante',m.id)}));
@@ -2062,7 +2072,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='32 (10/12/2026)';
+var VERSAO_TELA='33 (10/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
