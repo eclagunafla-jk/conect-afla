@@ -432,7 +432,7 @@ function ajustarFicha(){
     if(n==='modalidade2')turmas('modalidade2','turma2');
     if(n==='ano'){turmas('modalidade','turma');turmas('modalidade2','turma2')}
     if(n==='atestadoData')c('atestadoValidade').value=validadeAtestado(c('atestadoData').value);
-    if(['modalidade','modalidade2','bolsa','bolsaAte'].indexOf(n)>=0)c('mensalidade').value=String(sugerido({modalidade:c('modalidade').value,modalidade2:c('modalidade2').value,bolsa:c('bolsa').value,bolsaAte:c('bolsaAte').value}));
+    if(['modalidade','modalidade2','bolsa','bolsaAte'].indexOf(n)>=0)c('mensalidade').value=moedaTxt(sugerido({modalidade:c('modalidade').value,modalidade2:c('modalidade2').value,bolsa:c('bolsa').value,bolsaAte:c('bolsaAte').value}));
     ver();
   });
 }
@@ -1085,6 +1085,50 @@ function agrupaPorAluno(){
   return Object.keys(por).map(function(id){var l=por[id].sort(function(x,y){return x.mes.localeCompare(y.mes)||x.vencimento.localeCompare(y.vencimento)});
     return {p:porId(id),lista:l,atraso:l.filter(function(m){return status(m)==='Atrasado'}),avencer:l.filter(function(m){return !m.pagamento&&status(m)!=='Atrasado'})}}).filter(function(x){return x.p});
 }
+var finAtivos=false,mesAtv='';
+function painelAtivos(){
+  if(!mesAtv)mesAtv=hoje().slice(0,7);
+  var t=$('tela'),box=junta(el('div',undefined,'c'),el('h3','Alunos ativos por modalidade'));
+  var l=el('label','Mês'),mi=el('input');mi.type='month';mi.value=mesAtv;mi.onchange=function(){if(mi.value){mesAtv=mi.value;desenhar()}};l.appendChild(l.firstChild);l.appendChild(mi);box.appendChild(l);
+  var recs={};dados.Mensalidades.forEach(function(m){if(m.mes===mesAtv)recs[m.pessoa]=m});
+  var sit=function(p){var m=recs[p.id];if(m){if(m.forma==='Isento')return 'isento';return m.pagamento?'pago':'aberto'}return num(p.mensalidade)>0?'sem':'grat'};
+  var ROT={pago:['Pagos','verde'],isento:['Isentos','azul'],aberto:['Em aberto (a vencer ou atrasado)','amar'],sem:['Sem cobrança lançada','verm'],grat:['Sem mensalidade (gratuito ou valor vazio)','cinza']};
+  var base=alunos().filter(passaMC),grupos=[['Vôlei','Vôlei'],['Balé','Balé'],['Futsal','Futsal'],['','Sem modalidade']];
+  var conta=function(lista){var c={pago:0,isento:0,aberto:0,sem:0,grat:0};lista.forEach(function(p){c[sit(p)]++});return c};
+  var resumo=function(rot,lista){var c=conta(lista);return rot+' — '+lista.length+' ativos · '+c.pago+' pagos · '+c.isento+' isentos · '+c.aberto+' em aberto'+((c.sem+c.grat)?' · '+(c.sem+c.grat)+' sem cobrança':'')};
+  box.appendChild(el('b',resumo('TOTAL (cada aluno conta uma vez)',base)));
+  grupos.forEach(function(g){
+    var lista=base.filter(function(p){return g[0]?mods(p).indexOf(g[0])>=0:!mods(p).length});
+    if(!lista.length)return;
+    var d=document.createElement('details'),sm=document.createElement('summary');sm.textContent=resumo(g[1],lista);d.appendChild(sm);
+    ['pago','isento','aberto','sem','grat'].forEach(function(k){
+      var q=lista.filter(function(p){return sit(p)===k}).sort(function(a,b){return a.nome.localeCompare(b.nome)});if(!q.length)return;
+      d.appendChild(junta(el('div'),selo(ROT[k][0]+': '+q.length,ROT[k][1])));
+      d.appendChild(el('small',q.map(function(p){return p.nome}).join(' · ')));
+    });
+    box.appendChild(d);
+  });
+  box.appendChild(el('small','Aluno com duas modalidades aparece nas duas linhas, mas conta uma vez no total. "Sem cobrança lançada" = aluno com mensalidade na ficha mas sem cobrança neste mês: use o botão "Conferir mensalidades".','m'));
+  t.appendChild(box);
+}
+function telaConferir(){
+  editando=true;var t=$('tela');
+  t.replaceChildren(botao('Voltar',function(){editando=false;desenhar()}),el('h1','Conferir mensalidades'),el('p','O sistema confere se todo aluno ativo tem a mensalidade lançada, com o valor certo da ficha (já com a bolsa). Primeiro mostra o que encontrou; só corrige quando você pedir.','m'));
+  var area=el('div');t.appendChild(area);area.appendChild(el('p','Conferindo...'));
+  function mostra(r,feito){
+    area.replaceChildren();var x=r.rel;
+    var bloco=function(tit,n,linhas,cor){var c=junta(el('div',undefined,'c'),el('b',tit),selo(String(n),n?cor:'verde'));if(!n)c.appendChild(el('small','Nada a corrigir.'));linhas.slice(0,60).forEach(function(z){c.appendChild(el('div',z))});if(linhas.length>60)c.appendChild(el('small','... e mais '+(linhas.length-60)));area.appendChild(c)};
+    bloco('Alunos sem valor de mensalidade na ficha',x.semValor.length,x.semValor.map(function(z){return z.nome+' → '+reais(z.valor)}),'verm');
+    bloco('Alunos com bolsa na ficha, mas valor da mensalidade sem o desconto',x.bolsaNaoAplicada.length,x.bolsaNaoAplicada.map(function(z){return z.nome+' (bolsa '+z.bolsa+'%): '+reais(z.atual)+' → '+reais(z.correto)}),'verm');
+    bloco('Alunos sem cobrança lançada',x.semCobranca.length,x.semCobranca.map(function(z){return z.nome+': '+z.meses.map(mesRot).join(', ')}),'verm');
+    bloco('Cobranças em aberto com valor diferente da ficha (ex.: bolsa)',x.valorDiferente.length,x.valorDiferente.map(function(z){return z.nome+' · '+mesRot(z.mes)+': '+reais(z.atual)+' → '+reais(z.correto)}),'amar');
+    if(x.gratuitos.length)area.appendChild(el('small','Sem mensalidade por serem gratuitos (ex.: Futsal): '+x.gratuitos.length+' aluno(s).','m'));
+    var total=x.semValor.length+x.bolsaNaoAplicada.length+x.semCobranca.length+x.valorDiferente.length;
+    if(feito)area.appendChild(el('p','✅ Correção feita. Tudo acima foi ajustado.'));
+    else if(total){var b=botao('✅ Corrigir tudo agora',function(){b.disabled=true;servidor('conferirMensalidades',[token,true],function(r2){aviso('Mensalidades corrigidas.');atualizar(function(){mostra(r2,true)})},function(){b.disabled=false})},'p');area.appendChild(b)}
+  }
+  servidor('conferirMensalidades',[token,false],function(r){mostra(r,false)},function(){});
+}
 TELAS.financeiro=function(){
   titulo('Financeiro','Vôlei '+reais(preco('Vôlei'))+', Balé '+reais(preco('Balé'))+', Futsal '+(preco('Futsal')?reais(preco('Futsal')):'gratuito')+'. Clique no nome para abrir o cartão do aluno.');
   var mAt=hoje().slice(0,7),mAnt=mesAnterior(),rAnt=0,rAt=0,vencer=0,atras=0;
@@ -1094,8 +1138,9 @@ TELAS.financeiro=function(){
     if(m.pagamento){var pm=String(m.mes).slice(0,7);if(pm===mAt)rAt+=num(m.valor);else if(pm===mAnt)rAnt+=num(m.valor)}
     else if(status(m)==='Atrasado')atras+=num(m.valor);else vencer+=num(m.valor)});
   quadros([['Recebido mês anterior ('+mesRot(mAnt)+')',reais(rAnt)],['Recebido este mês ('+mesRot(mAt)+')',reais(rAt)],['A vencer',reais(vencer)],['Em atraso',reais(atras)]]);
-  quadros([['Alunos ativos',String(alunos().filter(passaMC).length)],['Ex-alunos',String(dados.Pessoas.filter(ehEx).filter(passaMC).length)]]);
-  $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Cobrança avulsa',function(){novaMensalidade({})}),botao('💸 Despesa extra',function(){ir('despesas')},'w')));filtros(['Todos','Em atraso','A vencer']);
+  quadros([['Alunos ativos (toque para ver por modalidade)',String(alunos().filter(passaMC).length),finAtivos?'▲ fechar':'▼ abrir',function(){finAtivos=!finAtivos;desenhar()}],['Ex-alunos',String(dados.Pessoas.filter(ehEx).filter(passaMC).length)]]);
+  if(finAtivos)painelAtivos();
+  $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Cobrança avulsa',function(){novaMensalidade({})}),botao('💸 Despesa extra',function(){ir('despesas')},'w'),botao('🔧 Conferir mensalidades',telaConferir,'w')));filtros(['Todos','Em atraso','A vencer']);
   var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)&&(x.atraso.length||x.avencer.length)})
     .filter(function(x){return filtro==='Todos'||(filtro==='Em atraso'?x.atraso.length>0:x.avencer.length>0)})
     .sort(function(x,y){return y.atraso.length-x.atraso.length||x.p.nome.localeCompare(y.p.nome)});
@@ -1289,37 +1334,75 @@ function telaRenovar(){
   },'p');
   t.appendChild(pesq);t.appendChild(junta(el('div',undefined,'a'),todos,ok));t.appendChild(box);window.scrollTo(0,0);
 }
+var listaAlCfg={ano:'2026',mod:'',ex:false,porTurma:false};
+function telaListaAlunos(){
+  editando=true;var t=$('tela'),C=listaAlCfg;
+  var ctl=el('div',undefined,'c semimp'),area=el('div');area.id='listaImp';
+  var sa=el('select'),anos={'2026':1,'2027':1};dados.Pessoas.forEach(function(p){anos[p.ano||'2026']=1;histAno(p).forEach(function(h){anos[h.ano]=1})});
+  Object.keys(anos).sort().forEach(function(a){var o=el('option','Ano letivo '+a);o.value=a;sa.appendChild(o)});sa.value=C.ano;sa.onchange=function(){C.ano=sa.value;pinta()};
+  var sm=el('select');[['','Todas as modalidades'],['Vôlei','Vôlei'],['Balé','Balé'],['Futsal','Futsal']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];sm.appendChild(op)});sm.value=C.mod;sm.onchange=function(){C.mod=sm.value;pinta()};
+  var l1=el('label'),c1=el('input');c1.type='checkbox';c1.checked=C.ex;c1.onchange=function(){C.ex=c1.checked;pinta()};junta(l1,c1,el('span',' Incluir ex-alunos que estavam nesse ano'));
+  var l2=el('label'),c2=el('input');c2.type='checkbox';c2.checked=C.porTurma;c2.onchange=function(){C.porTurma=c2.checked;pinta()};junta(l2,c2,el('span',' Uma turma por folha'));
+  junta(ctl,el('label','Ano letivo'),sa,el('label','Modalidade'),sm,l1,l2,junta(el('div',undefined,'a'),botao('Voltar',function(){editando=false;desenhar()}),botao('🖨️ Imprimir',function(){
+    var e=$('pgp');if(!e){e=el('style');e.id='pgp';document.head.appendChild(e)}e.textContent='@page{size:A4 portrait;margin:12mm}';
+    document.body.classList.add('pl');try{window.print()}finally{setTimeout(function(){document.body.classList.remove('pl')},800)}},'p')));
+  t.replaceChildren(el('h1','Lista de alunos para imprimir'),ctl,area);
+  function pinta(){
+    area.replaceChildren();var rows=[],ids={};
+    dados.Pessoas.filter(function(p){return (p.tipo==='Aluno'||p.tipo==='Sócio')&&(p.situacao==='Ativo'||C.ex)}).forEach(function(p){
+      var f=fichaDoAno(p,C.ano);if(!f)return;
+      [[f.modalidade,f.turma],[f.modalidade2,f.turma2]].filter(function(x){return x[0]||x[1]}).forEach(function(x){
+        if(C.mod&&x[0]!==C.mod)return;ids[p.id]=1;rows.push({nome:p.nome,mod:x[0]||'Sem modalidade',turma:String(x[1]||'SEM TURMA').toUpperCase(),ex:p.situacao==='Inativo'})})});
+    rows.sort(function(a,b){return a.mod.localeCompare(b.mod)||a.turma.localeCompare(b.turma)||a.nome.localeCompare(b.nome)});
+    var cab=function(sub){var h=el('div');h.appendChild(el('h2','CONECT AFLA — LISTA DE ALUNOS '+C.ano));h.appendChild(el('p',sub));return h};
+    var tabela=function(lista){
+      var tb=document.createElement('table');tb.style.cssText='width:100%;border-collapse:collapse;font-size:13px';
+      var th=document.createElement('tr');['Nº','Nome completo','Modalidade','Turma / categoria'].forEach(function(x){var c=document.createElement('th');c.textContent=x;c.style.cssText='border:1px solid #444;padding:4px;text-align:left;background:#eee';th.appendChild(c)});tb.appendChild(th);
+      lista.forEach(function(r,i){var tr=document.createElement('tr');[String(i+1),r.nome+(r.ex?' (ex-aluno)':''),r.mod,r.turma].forEach(function(x){var c=document.createElement('td');c.textContent=x;c.style.cssText='border:1px solid #444;padding:4px';tr.appendChild(c)});tb.appendChild(tr)});return tb};
+    if(!rows.length){area.appendChild(el('p','Nenhum aluno neste ano e modalidade.','m'));return}
+    if(!C.porTurma){area.appendChild(cab((C.mod||'Todas as modalidades')+' · '+Object.keys(ids).length+' aluno(s)'));area.appendChild(tabela(rows))}
+    else{var gr={},ord=[];rows.forEach(function(r){var k=r.mod+' · '+r.turma;if(!gr[k]){gr[k]=[];ord.push(k)}gr[k].push(r)});
+      ord.forEach(function(k,i){var d=el('div');if(i<ord.length-1)d.style.pageBreakAfter='always';d.appendChild(cab(k+' · '+gr[k].length+' aluno(s)'));d.appendChild(tabela(gr[k]));area.appendChild(d)})}
+  }
+  pinta();window.scrollTo(0,0);
+}
 function caminhoAluno(p){
   var m=mods(p)[0]||'Sem modalidade';
   return [m,String(p.turma||'SEM TURMA').toUpperCase()];
 }
 var temBolsa=function(p){return Number(String(p.bolsa||'').replace(',','.'))>0};
-function categoriaAluno(p){
-  var l=[[p.modalidade,p.turma],[p.modalidade2,p.turma2]].filter(function(x){return x[0]||x[1]}).map(function(x){return (x[0]||'')+' '+String(x[1]||'SEM TURMA').toUpperCase()});
+function histAno(p){try{var l=JSON.parse(p.histAno||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
+function fichaDoAno(p,ano){
+  if((p.ano||'2026')===ano)return {modalidade:p.modalidade,turma:p.turma,modalidade2:p.modalidade2,turma2:p.turma2};
+  return histAno(p).filter(function(x){return x.ano===ano})[0]||null;
+}
+function categoriaAluno(p,ano){
+  var f=(ano&&fichaDoAno(p,ano))||p;
+  var l=[[f.modalidade,f.turma],[f.modalidade2,f.turma2]].filter(function(x){return x[0]||x[1]}).map(function(x){return (x[0]||'')+' '+String(x[1]||'SEM TURMA').toUpperCase()});
   return l.join(' · ')||'—';
 }
 TELAS.fichas=function(){
-  titulo('Alunos & Fichas');$('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Nova ficha',function(){ficha({})},'p'),botao('🔄 Renovar para 2027',telaRenovar,'w'),botao('🖨️ Ficha em branco',fichaBranco,'w')));
+  titulo('Alunos & Fichas');$('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Nova ficha',function(){ficha({})},'p'),botao('🔄 Renovar para 2027',telaRenovar,'w'),botao('🖨️ Ficha em branco',fichaBranco,'w'),botao('🖨️ Lista de alunos (nome e turma)',telaListaAlunos,'w')));
   filtroMC();filtros(['Todos','2026','2027','Com bolsa','Falta grupo','Sem boas-vindas']);
   if(filtro==='2026'||filtro==='2027'){
     var ca={},tot=0;
-    dados.Pessoas.filter(function(p){return ehAtivoAluno(p)&&(p.ano||'2026')===filtro}).forEach(function(p){
-      tot++;
-      [[p.modalidade,p.turma],[p.modalidade2,p.turma2]].filter(function(x){return x[0]}).forEach(function(x){var k=x[0]+' '+String(x[1]||'SEM TURMA').toUpperCase();ca[k]=(ca[k]||0)+1});
+    dados.Pessoas.filter(function(p){return ehAtivoAluno(p)&&!!fichaDoAno(p,filtro)}).forEach(function(p){
+      tot++;var fa=fichaDoAno(p,filtro);
+      [[fa.modalidade,fa.turma],[fa.modalidade2,fa.turma2]].filter(function(x){return x[0]}).forEach(function(x){var k=x[0]+' '+String(x[1]||'SEM TURMA').toUpperCase();ca[k]=(ca[k]||0)+1});
     });
     var qs=Object.keys(ca).sort().map(function(k){return [k,String(ca[k])]});
     $('tela').appendChild(el('h3','Alunos de '+filtro+': '+tot+' cadastrados'));
     if(qs.length)quadros(qs);
-    $('tela').appendChild(el('small','Contagem pela turma cadastrada na ficha de cada aluno.','m'));
+    $('tela').appendChild(el('small','Contagem pela turma da ficha de cada aluno naquele ano letivo (a ficha de 2026 continua guardada depois de renovar para 2027).','m'));
   }
-  listaBusca(dados.Pessoas.filter(function(p){return !ehEx(p)&&(p.tipo==='Professor'?(!gMod||mods(p).indexOf(gMod)>=0):passaMC(p))&&(filtro==='Todos'||(filtro==='Com bolsa'?(ehAtivoAluno(p)&&temBolsa(p)):filtro==='Sem boas-vindas'?(ehAtivoAluno(p)&&!p.boasVindasEm):filtro==='Falta grupo'?(ehAtivoAluno(p)&&(p.noGrupoAluno!=='Sim'||(!maior(p)&&p.noGrupoResp!=='Sim'))):(p.ano||'2026')===filtro))}).sort(function(a,b){return a.nome.localeCompare(b.nome)}),function(p){return [p.nome,p.matricula,p.turma].concat(mods(p)).join(' ')},function(p){
+  listaBusca(dados.Pessoas.filter(function(p){return !ehEx(p)&&(p.tipo==='Professor'?(!gMod||mods(p).indexOf(gMod)>=0):passaMC(p))&&(filtro==='Todos'||(filtro==='Com bolsa'?(ehAtivoAluno(p)&&temBolsa(p)):filtro==='Sem boas-vindas'?(ehAtivoAluno(p)&&!p.boasVindasEm):filtro==='Falta grupo'?(ehAtivoAluno(p)&&(p.noGrupoAluno!=='Sim'||(!maior(p)&&p.noGrupoResp!=='Sim'))):!!fichaDoAno(p,filtro)))}).sort(function(a,b){return a.nome.localeCompare(b.nome)}),function(p){return [p.nome,p.matricula,p.turma].concat(mods(p)).join(' ')},function(p){
     if(p.tipo==='Professor'){
       var ptu=(dados.ProfTurmas||[]).filter(function(x){return x.professor===p.id&&x.ano===hoje().slice(0,4)}).map(function(x){return x.turma+' ('+(num(x.divisao)||100)+'%)'});
       var kp=junta(el('div',undefined,'c'),foto(p),el('small',p.matricula),el('div'),el('b',p.nome),p.situacao==='Inativo'?junta(el('div'),selo('Inativo','cinza')):null,el('div','Professor'+(mods(p).length?' · '+mods(p).join(', '):'')),el('div','Telefone: '+(p.telefone||p.respWhatsapp||'—')),
         posso('professores')?el('div','Turmas de '+hoje().slice(0,4)+': '+(ptu.join(', ')||'nenhuma cadastrada')):null,el('div','Recebe '+(Number(String(p.percProf||'').replace(',','.'))||Number(dados.Config.percentualProf)||50)+'% das mensalidades pagas'));
       var ap=junta(el('div',undefined,'a'),botao('Ficha / editar',function(){ficha(p)},'k'),posso('professores')?botao('📚 Turmas e fechamento',function(){subProf='cad';profSel=p.id;ir('professores')},'w'):null);
       return junta(kp,acoes('Pessoas',p,ap),autor(p))}
-    var k=junta(el('div',undefined,'c'),foto(p),el('small',p.matricula),el('div'),el('b',p.nome),p.situacao==='Inativo'?junta(el('div'),selo('Inativo','cinza')):null,el('div','Turma: '+categoriaAluno(p)),temBolsa(p)?el('div','🎓 Bolsa de '+p.bolsa+'%'+(p.bolsaAte?' até '+br(String(p.bolsaAte).slice(0,10))+(String(p.bolsaAte).slice(0,10)<hoje()?' (já terminou)':''):' (sem data final)')):null,seloSaida(p),maior(p)?null:el('div','Responsável: '+(p.respNome||'—')),el('div','Telefone: '+(zapPessoa(p)||'—')));
+    var k=junta(el('div',undefined,'c'),foto(p),el('small',p.matricula),el('div'),el('b',p.nome),p.situacao==='Inativo'?junta(el('div'),selo('Inativo','cinza')):null,el('div','Turma'+((filtro==='2026'||filtro==='2027')?' em '+filtro:'')+': '+categoriaAluno(p,(filtro==='2026'||filtro==='2027')?filtro:'')),temBolsa(p)?el('div','🎓 Bolsa de '+p.bolsa+'%'+(p.bolsaAte?' até '+br(String(p.bolsaAte).slice(0,10))+(String(p.bolsaAte).slice(0,10)<hoje()?' (já terminou)':''):' (sem data final)')):null,seloSaida(p),maior(p)?null:el('div','Responsável: '+(p.respNome||'—')),el('div','Telefone: '+(zapPessoa(p)||'—')));
     if(p.tipo==='Aluno'||p.tipo==='Sócio')k.appendChild(junta(el('div',undefined,'a'),el('small','Grupo do WhatsApp:'),botaoGrupo(p,'noGrupoAluno','Aluno'),botaoGrupo(p,'noGrupoResp','Responsável')));
     if(ehAtivoAluno(p))k.appendChild(p.boasVindasEm?junta(el('div'),selo('✅ Boas-vindas enviada','verde'),el('small',' '+(p.boasVindasEm==='antes'?'(enviada antes do controle)':new Date(p.boasVindasEm).toLocaleDateString('pt-BR')+(p.boasVindasPor?' por '+p.boasVindasPor:'')))):junta(el('div'),selo('⏳ Boas-vindas não enviada','amar')));
     var alerta=['doenca','alergiaMed','alergiaOutra','restricao','desmaio','remedio','cuidado'].some(function(c){return p[c]==='Sim'});if(alerta)k.appendChild(selo('⚕️ Atenção à saúde: ver ficha','verm'));
@@ -2179,7 +2262,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='36 (10/12/2026)';
+var VERSAO_TELA='37 (10/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
