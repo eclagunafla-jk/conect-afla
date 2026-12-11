@@ -68,12 +68,13 @@ function copiar(t){
 function carregar(fim){servidor('portalAluno',[token],function(r){d=r;if(fim)fim()})}
 
 // ---------- Comprovante de pagamento ----------
-function anexar(ref){
-  alvo=ref;$('arq').value='';$('arq').click();
+var fnAnexo='enviarComprovanteAluno';
+function anexar(ref,fn){
+  fnAnexo=fn||'enviarComprovanteAluno';alvo=ref;$('arq').value='';$('arq').click();
 }
 $('arq').onchange=function(){
   var f=this.files[0],ref=alvo;if(!f||!ref)return;
-  function manda(nome,mime,url){aviso('Enviando comprovante...');servidor('enviarComprovanteAluno',[token,ref,nome,mime,url.split(',')[1]],function(){aviso('Comprovante enviado! A secretaria vai conferir.');carregar(desenhar)})}
+  function manda(nome,mime,url){aviso('Enviando comprovante...');servidor(fnAnexo,[token,ref,nome,mime,url.split(',')[1]],function(){aviso('Comprovante enviado! A secretaria vai conferir.');carregar(desenhar)})}
   if(f.type==='application/pdf'){if(f.size>5e6){aviso('PDF grande demais (máximo de 5 MB).');return}var r=new FileReader();r.onload=function(){manda(f.name,f.type,r.result)};r.readAsDataURL(f);return}
   var u=URL.createObjectURL(f),m=new Image();
   m.onload=function(){var k=Math.min(1,1600/Math.max(m.width,m.height)),c=el('canvas');c.width=m.width*k;c.height=m.height*k;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(m,0,0,c.width,c.height);URL.revokeObjectURL(u);manda(f.name.replace(/\.\w+$/,'')+'.jpg','image/jpeg',c.toDataURL('image/jpeg',0.8))};
@@ -276,8 +277,64 @@ T.senha=function(){
   t.appendChild(junta(el('div'),el('h1','Minha conta'),el('p',d.nome+' · '+d.matricula,'m')));t.appendChild(f);
 };
 
+
+// ---------- Uniforme: pedido, quadro de medidas e prazo ----------
+var MEDIDAS_PADRAO='4;38;50\n6;40;52\n8;43;55\n10;46;58\n12;48;61\n14;50;64\n16;52;67\nP;52;68\nM;55;70\nG;58;72\nGG;61;74\nXG;64;76';
+function medidasUniforme(){
+  var txt=(d.medidasUniforme||'').trim()?d.medidasUniforme:MEDIDAS_PADRAO;
+  return txt.split('\n').map(function(l){return l.split(';').map(function(x){return x.trim()})}).filter(function(l){return l[0]});
+}
+T.unif=function(){
+  var t=$('tela');t.appendChild(junta(el('div'),el('h1','Uniforme'),el('p','Faça o pedido, consulte as medidas e veja o prazo.','m')));
+  // prazo
+  var c=junta(el('div',undefined,'c'),el('h2','⏰ Como funciona o prazo'));
+  c.appendChild(el('p','Depois da inscrição, o atleta tem 30 dias para fazer o pedido e o pagamento total do uniforme.'));
+  c.appendChild(el('p','O pagamento deve ser do VALOR TOTAL do uniforme.'));
+  c.appendChild(el('p','O valor deve ser verificado com a secretaria antes de pagar.'));
+  if(d.inscricao&&/^\d{4}-\d{2}-\d{2}$/.test(d.inscricao)){
+    var p=d.inscricao.split('-'),lim=new Date(Number(p[0]),Number(p[1])-1,Number(p[2])+30),hj=new Date();hj=new Date(hj.getFullYear(),hj.getMonth(),hj.getDate());
+    var dias=Math.round((lim-hj)/864e5),ld=('0'+lim.getDate()).slice(-2)+'/'+('0'+(lim.getMonth()+1)).slice(-2)+'/'+lim.getFullYear();
+    var pedido=d.uniformes.length>0,pago=d.uniformes.some(function(u){return num(u.valorTotal)>0&&num(u.valorPago)>=num(u.valorTotal)});
+    c.appendChild(el('div','Sua inscrição: '+br(d.inscricao)+' · prazo até '+ld));
+    c.appendChild(junta(el('div'),pago?selo('✅ Uniforme pago','verde'):dias<0?selo('Prazo vencido há '+(-dias)+' dia(s): fale com a secretaria','verm'):dias<=7?selo('Faltam '+dias+' dia(s)','amar'):selo('Faltam '+dias+' dias','verde')));
+    if(pedido&&!pago)c.appendChild(el('small','Pedido feito. Falta a conferência do valor e o pagamento na secretaria.','m'));
+  }
+  t.appendChild(c);
+  // quadro de medidas
+  var q=junta(el('div',undefined,'c'),el('h2','📏 Quadro de medidas'));
+  q.appendChild(el('small','Medidas da peça aberta, em centímetros. Compare com uma camisa sua que serve bem e escolha o tamanho. Em caso de dúvida, pergunte à secretaria antes de pedir.','m'));
+  var tb=document.createElement('table');tb.style.cssText='width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;text-align:center';
+  [['Tamanho','Largura (cm)','Altura (cm)']].concat(medidasUniforme()).forEach(function(l,i){var tr=document.createElement('tr');[l[0],l[1]||'',l[2]||''].forEach(function(x){var cel=document.createElement(i?'td':'th');cel.textContent=x;cel.style.cssText='border:1px solid #cdd6d1;padding:6px;'+(i?'':'background:#e8ecea');tr.appendChild(cel)});tb.appendChild(tr)});
+  q.appendChild(tb);t.appendChild(q);
+  // pedidos
+  d.uniformes.forEach(function(u){var falta=Math.max(0,num(u.valorTotal)-num(u.valorPago));
+    t.appendChild(junta(el('div',undefined,'c'),el('h2','👕 Seu pedido'),el('div','Tamanho '+u.tamanho+' · Nº '+(u.numero||'—')+' · Apelido: '+(u.apelido||'—')),el('div','Pedido em '+br(u.dataPedido)),
+      num(u.valorTotal)>0?el('div','Valor '+reais(u.valorTotal)+' · pago '+reais(u.valorPago)+' · falta '+reais(falta)):el('div','Valor: a conferir com a secretaria'),
+      junta(el('div'),selo(u.entregue==='Sim'?'Entregue':num(u.valorTotal)>0&&falta===0?'Pago, aguardando entrega':'Em andamento',u.entregue==='Sim'||(num(u.valorTotal)>0&&falta===0)?'verde':'amar'))));
+    var pk=t.lastChild,env=(d.compUniforme||[]).filter(function(x){return x.ref===u.id});
+    if(env.length)pk.appendChild(selo('📎 Comprovante enviado: em conferência','amar'));
+    env.forEach(function(x){pk.appendChild(el('div','Enviado em '+quando(x.quando)+' · '+x.nome,'m'))});
+    if(u.entregue!=='Sim'&&!(num(u.valorTotal)>0&&falta===0)){
+      if(d.pix)pk.appendChild(junta(el('div'),el('b','Chave PIX: '),el('span',d.pix),junta(el('div',undefined,'a'),botao('Copiar chave',function(){copiar(d.pix)}))));
+      pk.appendChild(el('small','Pague o valor total, confirmado antes com a secretaria, e anexe o comprovante.','m'));
+      pk.appendChild(junta(el('div',undefined,'a'),botao('📎 Enviar comprovante do uniforme',function(){anexar(u.id,'enviarComprovanteUniforme')},'p')))}});
+  // novo pedido
+  var aberto=d.uniformes.some(function(u){return u.entregue!=='Sim'});
+  if(aberto){t.appendChild(el('p','Você já tem um pedido em andamento. Para mudar tamanho ou número, fale com a secretaria.','m'));return}
+  var f=el('form',undefined,'c'),ms=medidasUniforme();f.appendChild(el('h2','📝 Fazer o pedido'));
+  var lt=el('label','Tamanho'),st=el('select');ms.forEach(function(m){var o=el('option',m[0]);o.value=m[0];st.appendChild(o)});lt.appendChild(st);f.appendChild(lt);
+  var ln=el('label','Número na camisa (opcional)'),n=el('input');n.inputMode='numeric';n.maxLength=3;ln.appendChild(n);f.appendChild(ln);
+  var la=el('label','Apelido na camisa (opcional)'),a=el('input');a.maxLength=20;la.appendChild(a);f.appendChild(la);
+  var lo=el('label','Observação (opcional)'),o=el('textarea');o.maxLength=200;o.rows=2;lo.appendChild(o);f.appendChild(lo);
+  f.appendChild(el('small','Depois do pedido, a secretaria confere o valor e avisa. O pagamento total deve ser feito dentro do prazo.','m'));
+  var ok=el('button','Enviar pedido','p');ok.type='submit';f.appendChild(ok);
+  f.onsubmit=function(ev){ev.preventDefault();if(!confirm('Confirmar o pedido do tamanho '+st.value+'?'))return;ok.disabled=true;
+    servidor('pedirUniformePortal',[token,st.value,n.value,a.value,o.value],function(){aviso('Pedido enviado. A secretaria vai conferir o valor.');carregar(desenhar)},function(){ok.disabled=false})};
+  t.appendChild(f);
+};
+
 // ---------- Navegação ----------
-var MENU=[['inicio','🏠','Início'],['mens','💰','Pagamentos'],['aulas','📅','Aulas'],['faltas','🗓️','Faltas'],['ficha','📝','Minha ficha'],['docs','📄','Documentos'],['cart','🎫','Carteirinha'],['senha','🔑','Conta']];
+var MENU=[['inicio','🏠','Início'],['mens','💰','Pagamentos'],['aulas','📅','Aulas'],['faltas','🗓️','Faltas'],['ficha','📝','Minha ficha'],['docs','📄','Documentos'],['unif','👕','Uniforme'],['cart','🎫','Carteirinha'],['senha','🔑','Conta']];
 function ir(n){aba=n;desenhar();window.scrollTo(0,0)}
 function desenhar(){
   if(!d)return;$('tela').replaceChildren();$('menu').replaceChildren();

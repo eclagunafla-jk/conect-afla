@@ -530,8 +530,9 @@ function botaoGrupo(p,campo,rotulo){
     servidor('salvar',[token,'Pessoas',v],function(){atualizar(function(){desenhar();window.scrollTo(0,y)})},function(){b.disabled=false})},sim?'w':'');
 }
 function acoes(tabela,r,a){
-  if(eu.perfil==='admin')a.appendChild(botao('🗑️',function(){var b=this;if(b.textContent!=='Confirmar exclusão'){b.textContent='Confirmar exclusão';return}
-    b.disabled=true;servidor('apagar',[token,tabela,r.id],function(){atualizar()},function(){b.disabled=false})}));
+  if(eu.perfil==='admin')a.appendChild(botao('🗑️',function(){var b=this;if(b.dataset.tudo!=='1'&&b.textContent!=='Confirmar exclusão'){b.textContent='Confirmar exclusão';return}
+    b.disabled=true;servidor('apagar',[token,tabela,r.id,b.dataset.tudo==='1'],function(){atualizar()},function(m){b.disabled=false;
+      if(tabela==='Pessoas'&&m.indexOf('Há registros')===0){b.dataset.tudo='1';b.textContent='⚠️ Apagar TUDO desta pessoa';aviso('Esta pessoa tem mensalidades, presenças ou outros registros. Clique de novo em "Apagar TUDO desta pessoa" para apagar o aluno e todos os registros dele.');return true}})}));
   return a;
 }
 var autor=function(r){return el('small','Criado por '+(r.criadoPor||r.preenchidoPor||'—')+' · alterado por '+r.preenchidoPor+' em '+quando(r.atualizadoEm))};
@@ -1145,14 +1146,15 @@ TELAS.financeiro=function(){
   quadros([['Recebido mês anterior ('+mesRot(mAnt)+')',reais(rAnt)],['Recebido este mês ('+mesRot(mAt)+')',reais(rAt)],['A vencer',reais(vencer)],['Em atraso',reais(atras)]]);
   quadros([['Alunos ativos (toque para ver por modalidade)',String(alunos().filter(passaMC).length),finAtivos?'▲ fechar':'▼ abrir',function(){finAtivos=!finAtivos;desenhar()}],['Ex-alunos',String(dados.Pessoas.filter(ehEx).filter(passaMC).length)]]);
   if(finAtivos)painelAtivos();
-  $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Cobrança avulsa',function(){novaMensalidade({})}),botao('💸 Despesa extra',function(){ir('despesas')},'w'),botao('🔧 Conferir mensalidades',telaConferir,'w')));filtros(['Todos','Em atraso','A vencer']);
-  var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)&&(x.atraso.length||x.avencer.length)})
-    .filter(function(x){return filtro==='Todos'||(filtro==='Em atraso'?x.atraso.length>0:x.avencer.length>0)})
+  $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Cobrança avulsa',function(){novaMensalidade({})}),botao('💸 Despesa extra',function(){ir('despesas')},'w'),botao('🔧 Conferir mensalidades',telaConferir,'w'),botao('👷 Funcionários',function(){ir('funcionarios')},'w')));if(['Todos','Em atraso','A vencer','Pagos'].indexOf(filtro)<0)filtro='Todos';filtros(['Todos','Em atraso','A vencer','Pagos']);
+  var recente=function(x){return x.lista.some(function(m){return m.mes===mAt||m.mes===mAnt})},pagoRec=function(x){return x.lista.some(function(m){return (m.mes===mAt||m.mes===mAnt)&&(m.pagamento||m.forma==='Isento')})};
+  var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)&&(x.atraso.length||x.avencer.length||recente(x))})
+    .filter(function(x){return filtro==='Todos'||(filtro==='Em atraso'?x.atraso.length>0:filtro==='A vencer'?x.avencer.length>0:pagoRec(x))})
     .sort(function(x,y){return y.atraso.length-x.atraso.length||x.p.nome.localeCompare(y.p.nome)});
   listaBusca(itens,function(x){return x.p.nome+' '+x.p.matricula},function(x){
     var tAt=x.atraso.reduce(function(t,m){return t+num(m.valor)},0),tV=x.avencer.reduce(function(t,m){return t+num(m.valor)},0);
     var linha=junta(el('div',undefined,'c'),botao(x.p.nome,function(){finAberto=finAberto===x.p.id?'':x.p.id;desenhar()},'nomebtn'+(finAberto===x.p.id?' aberto':'')),
-      x.atraso.length?selo(x.atraso.length+' em atraso · '+reais(tAt),'verm'):null,x.avencer.length?selo(x.avencer.length+' a vencer · '+reais(tV),'amar'):null);
+      x.atraso.length?selo(x.atraso.length+' em atraso · '+reais(tAt),'verm'):null,x.avencer.length?selo(x.avencer.length+' a vencer · '+reais(tV),'amar'):null,(!x.atraso.length&&!x.avencer.length)?selo('✅ Tudo pago ('+mesRot(mAnt)+' e '+mesRot(mAt)+')','verde'):null);
     return finAberto===x.p.id?junta(el('div'),linha,cartaoFin(x)):linha});
 };
 // Aba da recepção: quem cobrar e comprovantes. Sem valores, sem totais e sem dar baixa.
@@ -1166,9 +1168,9 @@ function botaoIsentar(p,mes,desfazer){
 }
 TELAS.cobranca=function(){
   titulo('Cobrança','Cada aluno mostra o mês atual e os 2 anteriores (pago, a vencer ou atrasado). Envie a cobrança, anexe o comprovante e dê baixa quando o aluno pagar. Se o aluno estiver isento do mês, toque em "Isentar este mês": o mês some da cobrança para todos.');
-  filtroMC();var mesAt=hoje().slice(0,7);
-  var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)}).map(function(x){x.mesAtual=x.avencer.filter(function(m){return m.mes===mesAt});return x}).filter(function(x){return x.atraso.length||x.mesAtual.length}).sort(function(x,y){return y.atraso.length-x.atraso.length||x.p.nome.localeCompare(y.p.nome)});
-  $('tela').appendChild(el('p',itens.filter(function(x){return x.atraso.length}).length+' aluno(s) com mensalidade atrasada','m'));
+  filtroMC();var mesAt=hoje().slice(0,7),mesAnt=mesAnterior();if(['Todos','Em atraso','Não pagos','Pagos'].indexOf(filtro)<0)filtro='Todos';filtros(['Todos','Em atraso','Não pagos','Pagos']);
+  var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)}).map(function(x){x.mesAtual=x.avencer.filter(function(m){return m.mes===mesAt});x.recente=x.lista.some(function(m){return m.mes===mesAt||m.mes===mesAnt});return x}).filter(function(x){return x.atraso.length||x.mesAtual.length||x.recente}).filter(function(x){return filtro==='Todos'||(filtro==='Em atraso'?x.atraso.length>0:filtro==='Não pagos'?(x.atraso.length>0||x.mesAtual.length>0):(!x.atraso.length&&!x.mesAtual.length))}).sort(function(x,y){return y.atraso.length-x.atraso.length||x.p.nome.localeCompare(y.p.nome)});
+  $('tela').appendChild(el('p',itens.filter(function(x){return x.atraso.length}).length+' aluno(s) com mensalidade atrasada · aparecem sempre o mês atual e o anterior, mesmo pagos','m'));
   listaPastas(itens,function(x){return x.p.nome+' '+x.p.matricula},function(x){
     var k=junta(el('div',undefined,'c'),el('b',x.p.nome),el('div',[x.p.matricula].concat(mods(x.p)).filter(Boolean).join(' · ')));
     var janela=[-2,-1,0].map(function(n){var y=Number(mesAt.slice(0,4)),mo=Number(mesAt.slice(5,7));return new Date(Date.UTC(y,mo-1+n,1)).toISOString().slice(0,7)});
@@ -1448,10 +1450,10 @@ TELAS.uniformes=function(){
   u.forEach(function(x){pago+=num(x.valorPago);falta+=Math.max(0,num(x.valorTotal)-num(x.valorPago))});
   quadros([['Pedidos',u.length,u.filter(function(x){return x.entregue!=='Sim'}).length+' a entregar'],['Recebido',reais(pago)],['Falta receber',reais(falta)]]);
   $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Novo pedido',function(){editar('Uniformes',{dataPedido:hoje()},'Pedido de uniforme')},'p'),botao('📊 Planilha para o fornecedor',planilhaUniformes,'w')));
-  filtros(['Todos','Não pago','Parcial','Pago']);
-  listaPastas(u.slice().reverse().filter(function(x){return filtro==='Todos'||situacaoUni(x)===filtro}),function(x){return nome(x.pessoa)+' '+x.apelido+' '+x.numero},function(x){
-    var s=situacaoUni(x),k=junta(el('div',undefined,'c'),el('b',nome(x.pessoa)),el('div','Tamanho '+x.tamanho+' · Nº '+(x.numero||'—')+' · Apelido: '+(x.apelido||'—')),el('div','Encomendado em '+br(x.dataPedido)),el('div','Valor '+reais(x.valorTotal)+' · pago '+reais(x.valorPago)+' · falta '+reais(Math.max(0,num(x.valorTotal)-num(x.valorPago)))),selo(s,COR[s]),!num(x.valorTotal)&&x.pago?selo('Antes: '+x.pago):null,selo(x.entregue==='Sim'?'Entregue':'A entregar',x.entregue==='Sim'?'verde':'cinza'),x.obs?el('div',x.obs):null);
-    var a=el('div',undefined,'a');if(x.entregue!=='Sim')a.appendChild(rapido('Uniformes',x,'Entregue',{entregue:'Sim'}));a.appendChild(botao('Editar / registrar pagamento',function(){editar('Uniformes',x,'Pedido de uniforme')}));
+  filtros(['Todos','Não pago','Parcial','Pago','Do portal']);
+  listaPastas(u.slice().reverse().filter(function(x){return filtro==='Todos'||(filtro==='Do portal'?x.origem==='Portal':situacaoUni(x)===filtro)}),function(x){return nome(x.pessoa)+' '+x.apelido+' '+x.numero},function(x){
+    var s=situacaoUni(x),k=junta(el('div',undefined,'c'),el('b',nome(x.pessoa)),x.origem==='Portal'?junta(el('div'),selo('📲 Pedido feito pelo portal'+(num(x.valorTotal)>0?'':' · conferir o valor'),num(x.valorTotal)>0?'azul':'amar')):null,el('div','Tamanho '+x.tamanho+' · Nº '+(x.numero||'—')+' · Apelido: '+(x.apelido||'—')),el('div','Encomendado em '+br(x.dataPedido)),el('div','Valor '+reais(x.valorTotal)+' · pago '+reais(x.valorPago)+' · falta '+reais(Math.max(0,num(x.valorTotal)-num(x.valorPago)))),selo(s,COR[s]),!num(x.valorTotal)&&x.pago?selo('Antes: '+x.pago):null,selo(x.entregue==='Sim'?'Entregue':'A entregar',x.entregue==='Sim'?'verde':'cinza'),x.obs?el('div',x.obs):null);
+    var a=el('div',undefined,'a');if(x.entregue!=='Sim')a.appendChild(rapido('Uniformes',x,'Entregue',{entregue:'Sim'}));a.appendChild(botao('Editar / registrar pagamento',function(){editar('Uniformes',x,'Pedido de uniforme')}));a.appendChild(botao('📎 Comprovante',function(){anexar('uniforme',x.id)}));anexosGerais('uniforme',x.id,a);
     return junta(k,acoes('Uniformes',x,a),autor(x))},function(x){var pp=porId(x.pessoa),m=pp&&mods(pp)[0];return [m==='Vôlei'||m==='Futsal'?m:'Outras modalidades']},'uni');
 };
 TELAS.boletim=function(){
@@ -1518,7 +1520,7 @@ TELAS.agenda=function(){
 };
 TELAS.config=function(){
   titulo('Configurações & Backup','Você entrou como '+eu.nome);var t=$('tela'),adm=eu.perfil==='admin';
-  var CFG=[['instituicao','Nome da instituição'],['pix','Chave PIX (vai na cobrança)'],['linkSistema','Endereço do Portal do Aluno (cole o link /exec ou o link curto; vai na mensagem de acesso)'],['linkVideoPortal','Link do vídeo de como usar o portal (YouTube ou Drive; vai nas mensagens de boas-vindas e de acesso)'],['valorVolei','Mensalidade do Vôlei (R$)','money'],['valorBale','Mensalidade do Balé (R$)','money'],['valorFutsal','Mensalidade do Futsal (R$, 0,00 = gratuito)','money'],['desconto','Desconto para 2 modalidades pagas (%)','number'],['emailDivulgacao','E-mails que recebem o lembrete diário de divulgação (separe por vírgula)'],['diaCorteProf','Dia de corte do professor: quem se inscreve DEPOIS desse dia só conta para o professor a partir do mês seguinte (a ONG cobra o mês normalmente). Vazio = não usar. Ex.: 15','number'],['percentualProf','Porcentagem padrão do professor sobre a mensalidade (%). Vale para todos; cada professor pode ter a sua própria na ficha dele. Se vazio: 50','number'],['horarioVolei','Horário geral do Vôlei (usado se a turma não tiver horário cadastrado)','area'],['horarioBale','Horário geral do Balé','area'],['horarioFutsal','Horário geral do Futsal','area']];
+  var CFG=[['instituicao','Nome da instituição'],['pix','Chave PIX (vai na cobrança)'],['linkSistema','Endereço do Portal do Aluno (cole o link /exec ou o link curto; vai na mensagem de acesso)'],['linkVideoPortal','Link do vídeo de como usar o portal (YouTube ou Drive; vai nas mensagens de boas-vindas e de acesso)'],['valorVolei','Mensalidade do Vôlei (R$)','money'],['valorBale','Mensalidade do Balé (R$)','money'],['valorFutsal','Mensalidade do Futsal (R$, 0,00 = gratuito)','money'],['desconto','Desconto para 2 modalidades pagas (%)','number'],['emailDivulgacao','E-mails que recebem o lembrete diário de divulgação (separe por vírgula)'],['diaCorteProf','Dia de corte do professor: quem se inscreve DEPOIS desse dia só conta para o professor a partir do mês seguinte (a ONG cobra o mês normalmente). Vazio = não usar. Ex.: 15','number'],['percentualProf','Porcentagem padrão do professor sobre a mensalidade (%). Vale para todos; cada professor pode ter a sua própria na ficha dele. Se vazio: 50','number'],['medidasUniforme','Quadro de medidas do uniforme que aparece no Portal do Aluno. Uma linha por tamanho, assim: Tamanho;Largura (cm);Altura (cm). Vazio = usa o quadro de referência.','area'],['horarioVolei','Horário geral do Vôlei (usado se a turma não tiver horário cadastrado)','area'],['horarioBale','Horário geral do Balé','area'],['horarioFutsal','Horário geral do Futsal','area']];
   var c=junta(el('div',undefined,'c'),el('h2','Dados do clube'));
   CFG.forEach(function(x){c.appendChild(el('div',x[1]+': '+(dados.Config[x[0]]||'não informado')))});
   var a=el('div',undefined,'a');if(adm)a.appendChild(botao('Editar dados, preços e horários',function(){formulario('Dados do clube',[['Dados',CFG]],Object.assign({instituicao:inst()},dados.Config),function(v,falha){servidor('salvarConfig',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)})},'p'));
@@ -1533,14 +1535,14 @@ TELAS.config=function(){
 function conta(u){
   var q=el('fieldset',undefined,'checks'),marcas=[];q.appendChild(el('legend','Onde esta pessoa tem acesso'));var lista=el('div');q.appendChild(lista);
   var atuais=u.login?String(u.acessos||'').split(','):[];
-  MENU.forEach(function(m){if(m[0]==='geral'||m[0]==='config'||m[0]==='categorias'||m[0]==='exalunos'||['justificativas','listas','fotosaulas','experimental','boletos','docsong','meuprof','pturma','pfin','pnotas','prank','pbol','despesas','prel','relprof'].indexOf(m[0])>=0)return;var l=el('label'),i=el('input');i.type='checkbox';i.value=m[0];i.checked=atuais.indexOf(m[0])>=0;marcas.push(i);junta(l,i,el('span',m[2]));lista.appendChild(l)});
+  MENU.forEach(function(m){if(m[0]==='geral'||m[0]==='config'||m[0]==='categorias'||m[0]==='exalunos'||['justificativas','listas','fotosaulas','experimental','boletos','docsong','meuprof','pturma','pchamada','pfin','pnotas','prank','pbol','despesas','prel','relprof','funcionarios','contrato'].indexOf(m[0])>=0)return;var l=el('label'),i=el('input');i.type='checkbox';i.value=m[0];i.checked=atuais.indexOf(m[0])>=0;marcas.push(i);junta(l,i,el('span',m[2]));lista.appendChild(l)});
   lista.appendChild(el('small','Administrador acessa tudo, mesmo sem marcar. Perfil professor ignora estas marcas: só vê as próprias turmas, aulas e fechamento.'));
   var a=formulario('Conta da equipe',[['Dados',[['nome','Nome da pessoa'],['login','Login'],['senha','Senha nova (8 ou mais)','password'],['perfil','Perfil',['equipe','admin','professor']],['pessoa','Se for professor: qual professor (acesso restrito à própria área)','professor'],['ativo','Pode entrar?',['sim','nao']]]]],u,function(v,falha){
     v.acessos=marcas.filter(function(i){return i.checked}).map(function(i){return i.value}).join(',');
     servidor('salvarUsuario',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)});
   a.parentNode.insertBefore(q,a);
 }
-var posso=function(a){if(eu.perfil==='professor')return ['meuprof','pturma','pfin','pnotas','prank','pbol','fotosaulas','prel'].indexOf(a)>=0;if(a==='categorias'||a==='exalunos')a='fichas';if(a==='experimental')a='fichas';if(a==='boletos'||a==='docsong'||a==='despesas')a='financeiro';if(a==='relprof')a='professores';if(a==='justificativas'||a==='listas'||a==='fotosaulas')a='presenca';return a==='geral'||a==='config'||dados.acessos.indexOf(a)>=0};
+var posso=function(a){if(eu.perfil==='professor')return ['meuprof','pturma','pchamada','pfin','pnotas','prank','pbol','fotosaulas','prel'].indexOf(a)>=0;if(a==='categorias'||a==='exalunos')a='fichas';if(a==='experimental')a='fichas';if(a==='boletos'||a==='docsong'||a==='despesas')a='financeiro';if(a==='relprof')a='professores';if(a==='funcionarios')a='financeiro';if(a==='contrato')a='fichas';if(a==='justificativas'||a==='listas'||a==='fotosaulas')a='presenca';return a==='geral'||a==='config'||dados.acessos.indexOf(a)>=0};
 function minhaSenha(){formulario('Trocar minha senha',[['Senha',[['atual','Senha atual','password'],['nova','Nova senha (8 ou mais)','password']]]],{},function(v,falha){servidor('trocarSenha',[token,v.atual,v.nova],function(){sair();aviso('Senha trocada. Entre novamente.')},falha)})}
 
 // ---------- Professores ----------
@@ -1563,7 +1565,8 @@ TELAS.professores=function(){
     botao('Fechamento do mês',function(){subProf='fech';desenhar()},subProf==='fech'?'k':''),
     botao('Professores e turmas',function(){subProf='cad';desenhar()},subProf==='cad'?'k':''),
     botao('Presença do professor',function(){subProf='aulas';desenhar()},subProf==='aulas'?'k':''),
-    botao('Adiantamentos',function(){subProf='adi';desenhar()},subProf==='adi'?'k':'')));
+    botao('Adiantamentos',function(){subProf='adi';desenhar()},subProf==='adi'?'k':''),
+    posso('funcionarios')?botao('👷 Funcionários (adiantamentos e pagamentos)',function(){ir('funcionarios')},'w'):null));
   t.appendChild(el('p'));
   if(subProf==='cad')return telaProfCad();
   if(!seletorProf(subProf!=='adi')){t.appendChild(el('p','Nenhum professor ativo. Cadastre em "Professores e turmas".'));return}
@@ -1736,6 +1739,34 @@ TELAS.pturma=function(){
     area.appendChild(c);
   });
 };
+TELAS.pchamada=function(){
+  titulo('Fazer chamada','Marque quem veio e quem faltou na sua turma. Dá para fazer a chamada de hoje ou dos últimos 7 dias.');
+  carregarProfTela(function(td){
+    var area=$('tela');
+    if(!td.turmas.length){area.appendChild(el('p','Você ainda não tem turma cadastrada. Fale com a coordenação.','m'));return}
+    if(td.turmas.indexOf(profTurma)<0)profTurma=td.turmas[0];
+    var bt=el('div',undefined,'a');td.turmas.forEach(function(n){bt.appendChild(botao(n,function(){profTurma=n;desenhar()},profTurma===n?'k':''))});area.appendChild(bt);
+    var ld=el('label','Dia da aula'),di=el('input');di.type='date';di.max=hoje();di.value=profDia;di.onchange=function(){if(di.value){profDia=di.value;desenhar()}};ld.appendChild(di);area.appendChild(ld);
+    var lista=td.alunos.filter(function(a){return a.turmas.indexOf(profTurma)>=0});
+    var feito={};td.presencas.forEach(function(x){if(x[1]===profDia)feito[x[0]]=x[2]});
+    var marca={},c=junta(el('div',undefined,'c'),el('h2',profTurma+' · '+br(profDia)));
+    var tem=Object.keys(feito).length>0;if(tem)c.appendChild(selo('Chamada já registrada neste dia (pode corrigir)','amar'));
+    var ct=el('p','','m');
+    function conta(){var v=0,f=0;lista.forEach(function(a){if(marca[a.id]==='Sim')v++;else if(marca[a.id]==='Não')f++});ct.textContent='✅ Presentes: '+v+' · ❌ Faltas: '+f+' · sem marcar: '+(lista.length-v-f)}
+    var a0=el('div',undefined,'a');a0.appendChild(botao('✅ Todos presentes',function(){lista.forEach(function(a){marca[a.id]='Sim'});pinta()},'w'));c.appendChild(a0);c.appendChild(ct);
+    var linhas=el('div');c.appendChild(linhas);
+    function pinta(){linhas.replaceChildren();editando=true;
+      lista.forEach(function(a){var b=el('div',undefined,'a');
+        [['Sim','Presente','w'],['Não','Falta','p']].forEach(function(o){b.appendChild(botao((marca[a.id]===o[0]?'✓ ':'')+o[1],function(){marca[a.id]=o[0];pinta()},marca[a.id]===o[0]?o[2]:''))});
+        linhas.appendChild(junta(el('div'),pfAluno(a),b))});conta()}
+    lista.forEach(function(a){if(feito[a.id])marca[a.id]=feito[a.id]});pinta();editando=false;
+    if(!lista.length)c.appendChild(el('p','Nenhum aluno nesta turma.','m'));
+    else c.appendChild(botao('💾 Salvar chamada',function(){var b=this,m=lista.filter(function(a){return marca[a.id]}).map(function(a){return {pessoa:a.id,presente:marca[a.id]}});
+      if(!m.length){aviso('Marque pelo menos um aluno.');return}
+      b.disabled=true;servidor('chamadaProf',[token,profDia,profTurma,m],function(q){aviso('Chamada salva ('+q+' alteração(ões))');editando=false;desenhar()},function(){b.disabled=false})},'p'));
+    area.appendChild(c);
+  });
+};
 TELAS.pfin=function(){
   titulo('Atrasos e valor a receber','Novembro e dezembro separados: quem pagou, quem não pagou e quanto você tem a receber de cada mês. Atualiza sozinho a cada vez que abrir.');
   carregarProfTela(function(td,r){
@@ -1758,7 +1789,7 @@ TELAS.pfin=function(){
       return k;
     };
     var f=r.fechamento,extra=junta(el('div'),f.totalAdiantamentos?el('p','Adiantamentos já pagos: − '+reais(f.totalAdiantamentos)):null,el('b','Líquido até agora: '+reais(f.liquido)));
-    area.appendChild(junta(el('div',undefined,'g'),bloco('Mês anterior',r.anterior.mes,r.anterior.calc),bloco('Mês atual',mesProf,f.calc,extra)));
+    area.appendChild(junta(el('div',undefined,'g'),r.anterior?bloco('Mês anterior',r.anterior.mes,r.anterior.calc):null,bloco('Mês atual',mesProf,f.calc,extra)));
     area.appendChild(el('small','Atualizado em '+hora+'. Conta só os alunos com mensalidade paga.','m'));
   });
 };
@@ -1858,16 +1889,22 @@ TELAS.meuprof=function(){
 // ---------- Relatórios dos professores ----------
 function dm(d){d=String(d);return d.slice(8,10)+'/'+d.slice(5,7)}
 function relSemanaForm(sem,depois){
-  var v={obs:sem.rel?sem.rel.obs:''},campos=[];
-  sem.aulas.forEach(function(a,i){
-    var ant=sem.rel?sem.rel.itens.filter(function(x){return x.data===a.data&&x.turma===a.turma})[0]:null;
-    v['c'+i]=ant?ant.conteudo:'';campos.push(['c'+i,dm(a.data)+' · '+a.turma+' — o que foi ensinado nesta aula? *','area']);
+  var r0=sem.rel||{},v={atividades:r0.atividades||'',objetivos:r0.objetivos||'',resultados:r0.resultados||'',obs:r0.obs||'',semAula:r0.semAula?'Sim':'Não'};
+  var info=sem.aulas.length?'Aulas lançadas na semana: '+sem.aulas.map(function(a){return dm(a.data)+' '+a.turma}).join(', '):'Nenhuma aula lançada na semana.';
+  formulario('Relatório da semana de '+dm(sem.semana)+' a '+dm(sem.fim),[
+    ['Semana',[['semAula','Esta semana ficou SEM aula? (marque Sim só se não teve nenhuma aula)',['Não','Sim']]]],
+    ['Relatório',[['atividades','1. Atividades desenvolvidas *','area'],['objetivos','2. Objetivos das atividades *','area'],['resultados','3. Resultados alcançados *','area'],['obs','4. Observações e intercorrências (opcional)','area']]]],v,function(r,falha){
+    var sem0=r.semAula==='Sim';
+    if(!sem0&&(!r.atividades.trim()||!r.objetivos.trim()||!r.resultados.trim())){aviso('Preencha atividades, objetivos e resultados (ou marque que não houve aula).');falha();return}
+    servidor('enviarRelatorioProf',[token,sem.semana,'',r.obs,r.atividades,r.objetivos,r.resultados,sem0],function(){editando=false;aviso('Relatório enviado.');depois()},falha);
   });
-  formulario('Relatório da semana de '+dm(sem.semana)+' a '+dm(sem.fim),[['O que foi ensinado em cada aula',campos],['Observações da semana (opcional)',[['obs','Observações (alunos, problemas, avisos)','area']]]],v,function(r,falha){
-    var itens=sem.aulas.map(function(a,i){return {data:a.data,turma:a.turma,conteudo:r['c'+i]}});
-    if(itens.some(function(x){return !x.conteudo.trim()})){aviso('Escreva o que foi ensinado em todas as aulas.');falha();return}
-    servidor('enviarRelatorioProf',[token,sem.semana,JSON.stringify(itens),r.obs],function(){editando=false;aviso('Relatório enviado.');depois()},falha);
-  });
+}
+function relCampos(k,rel){
+  if(!rel)return;
+  if(rel.semAula){k.appendChild(el('small','Semana sem aula.'));return}
+  [['Atividades desenvolvidas',rel.atividades],['Objetivos das atividades',rel.objetivos],['Resultados alcançados',rel.resultados],['Observações e intercorrências',rel.obs]].forEach(function(x){
+    if(!x[1])return;var d=el('div');d.style.whiteSpace='pre-wrap';d.appendChild(el('b',x[0]+': '));d.appendChild(document.createTextNode(x[1]));k.appendChild(d)});
+  (rel.itens||[]).forEach(function(i){k.appendChild(el('small',dm(i.data)+' · '+i.turma+': '+i.conteudo))});
 }
 function relMesForm(m,depois){
   formulario('Resumo do mês de '+mesRot(m.mes),[['Resumo',[['resumo','Resumo do que foi ensinado no mês (apague o que não precisa e deixe só o principal) *','area']]]],{resumo:m.rel?m.rel.resumo:m.prefill},function(r,falha){
@@ -1884,11 +1921,11 @@ TELAS.prel=function(){
     var atS=r.semanas.filter(function(s){return s.atraso}),atM=r.meses.filter(function(m){return m.atraso});
     if(atS.length||atM.length){var al=junta(el('div',undefined,'c venc'),el('b','⚠️ Você tem relatórios em atraso'));atS.forEach(function(s){al.appendChild(el('div','Semana de '+dm(s.semana)+' a '+dm(s.fim)))});atM.forEach(function(m){al.appendChild(el('div','Resumo de '+mesRot(m.mes)))});area.appendChild(al)}
     area.appendChild(el('h3','Relatório da semana'));
-    if(!r.semanas.length)area.appendChild(el('p','Nenhuma aula registrada nas últimas semanas. Registre suas aulas em "Minha área" e depois volte aqui.','m'));
+    if(!r.semanas.length)area.appendChild(el('p','Ainda não há semana para relatar.','m'));
     r.semanas.forEach(function(s){
-      var st=s.atraso?selo('Em atraso (prazo '+br(s.prazo)+')','verm'):s.completo?selo('✅ Enviado','verde'):selo(s.rel?'Faltam aulas no relatório':'Falta enviar','amar');
-      var k=junta(el('div',undefined,'c '+(s.atraso?'venc':s.completo?'pagoc':'')),el('b','Semana de '+dm(s.semana)+' a '+dm(s.fim)),st,el('div',s.aulas.length+' aula(s): '+s.aulas.map(function(a){return dm(a.data)+' '+a.turma}).join(', ')));
-      if(s.rel)s.rel.itens.forEach(function(i){k.appendChild(el('small',dm(i.data)+' · '+i.turma+': '+i.conteudo))});
+      var st=s.atraso?selo('Em atraso (prazo '+br(s.prazo)+')','verm'):s.completo?selo(s.rel&&s.rel.semAula?'✅ Sem aula nesta semana':'✅ Enviado','verde'):selo(s.rel?'Faltam campos no relatório':'Falta enviar','amar');
+      var k=junta(el('div',undefined,'c '+(s.atraso?'venc':s.completo?'pagoc':'')),el('b','Semana de '+dm(s.semana)+' a '+dm(s.fim)),st,el('div',s.aulas.length?s.aulas.length+' aula(s) lançada(s): '+s.aulas.map(function(a){return dm(a.data)+' '+a.turma}).join(', '):'Nenhuma aula lançada'));
+      relCampos(k,s.rel);
       k.appendChild(junta(el('div',undefined,'a'),botao(s.rel?'Editar relatório':'Escrever relatório',function(){relSemanaForm(s,desenhar)},s.completo?'':'p')));
       area.appendChild(k)});
     area.appendChild(el('h3','Resumo do mês'));
@@ -1920,7 +1957,7 @@ TELAS.relprof=function(){
     itens.forEach(function(x){
       var p=x.p,k=junta(el('div',undefined,'c '+(x.verm?'venc':x.conf?'pagoc':'')),el('b',p.nome));
       if(x.at.length)k.appendChild(junta(el('div'),selo(x.at.length+' relatório(s) da semana em atraso','verm')));
-      x.at.forEach(function(s){k.appendChild(el('small','Semana de '+dm(s.semana)+' a '+dm(s.fim)+': '+(s.rel?'faltam aulas no relatório':'não enviado')))});
+      x.at.forEach(function(s){k.appendChild(el('small','Semana de '+dm(s.semana)+' a '+dm(s.fim)+': '+(s.rel?'relatório incompleto':'não enviado')))});
       x.atM.forEach(function(m){k.appendChild(junta(el('div'),selo('Resumo de '+mesRot(m.mes)+' em atraso','verm')))});
       var mm=x.mm;k.appendChild(el('h4','Resumo de '+mesRot(mesRelSel)));
       if(!mm)k.appendChild(el('small','Sem aulas registradas neste mês.'));
@@ -1933,7 +1970,7 @@ TELAS.relprof=function(){
       }
       var det=document.createElement('details'),sm=document.createElement('summary');sm.textContent='Relatórios semanais ('+p.semanas.length+')';det.appendChild(sm);
       p.semanas.forEach(function(s){var d=junta(el('div',undefined,'c '+(s.atraso?'venc':'')),el('b','Semana de '+dm(s.semana)+' a '+dm(s.fim)),s.atraso?selo('Em atraso','verm'):s.completo?selo('Enviado','verde'):selo('Aguardando','amar'));
-        if(s.rel)s.rel.itens.forEach(function(i){d.appendChild(el('small',dm(i.data)+' · '+i.turma+': '+i.conteudo))});if(s.rel&&s.rel.obs)d.appendChild(el('small','Obs.: '+s.rel.obs));det.appendChild(d)});
+        relCampos(d,s.rel);det.appendChild(d)});
       k.appendChild(det);area.appendChild(k)});
   },function(){});
 };
@@ -2005,6 +2042,125 @@ function boletoForm(r){
     gravar('Boletos',r,v,falha,function(res){aviso('Salvo. Agora anexe o boleto (PDF ou foto).');desenhar()});
   });
 }
+
+// ---------- Funcionários: adiantamentos e pagamentos ----------
+var TIPOS_PF=['Adiantamento','Pagamento de salário','Vale / outro'],mesFunc='';
+function funcionarioForm(r){
+  formulario(r.id?'Funcionário: '+r.nome:'Novo funcionário',[['Dados',[['nome','Nome completo *'],['funcao','Função (ex.: serviços gerais, secretária, motorista)'],['telefone','Telefone','tel'],['cpf','CPF'],['salario','Valor combinado por mês (R$)','money'],['inicio','Data de início','date'],['pix','Chave PIX para pagamento'],['situacao','Situação',['Ativo','Inativo']],['obs','Observações','area']]]],Object.assign({situacao:'Ativo'},r),function(v,falha){
+    if(!v.nome.trim()){aviso('Preencha o nome.');falha();return}
+    gravar('Funcionarios',r,v,falha,function(){aviso('Salvo.');desenhar()});
+  });
+}
+function pagFuncForm(f,r,tipo){
+  var mes=mesFunc||hoje().slice(0,7);
+  formulario((r.id?'Editar lançamento':'Novo lançamento')+' — '+f.nome,[['Lançamento',[['data','Data *','date'],['tipo','O que é *',TIPOS_PF],['valor','Valor (R$) *','money'],['mesRef','Referente ao mês','month'],['forma','Forma',['Dinheiro','Pix','Transferência','Outro']],['obs','Observações','area']]]],Object.assign({data:hoje(),tipo:tipo||TIPOS_PF[0],mesRef:mes,forma:'Pix',funcionario:f.id},r),function(v,falha){
+    if(!v.data||!(num(v.valor)>0)){aviso('Preencha a data e o valor.');falha();return}
+    v.funcionario=f.id;gravar('PagFunc',r,v,falha,function(){aviso('Lançamento salvo. Se tiver comprovante ou recibo, anexe.');desenhar()});
+  });
+}
+TELAS.funcionarios=function(){
+  var t=$('tela');titulo('Funcionários','Cadastre quem trabalha para a ONG e registre os adiantamentos e pagamentos de cada um.');
+  if(!mesFunc)mesFunc=hoje().slice(0,7);
+  var lm=el('label','Mês de referência'),mi=el('input');mi.type='month';mi.value=mesFunc;mi.onchange=function(){if(mi.value){mesFunc=mi.value;desenhar()}};lm.appendChild(lm.firstChild);lm.appendChild(mi);
+  var todos=(dados.Funcionarios||[]),pag=(dados.PagFunc||[]);
+  var doMes=function(l){return l.filter(function(x){return x.mesRef===mesFunc})},soma=function(l,tp){return l.filter(function(x){return !tp||x.tipo===tp}).reduce(function(a,x){return a+num(x.valor)},0)};
+  var pm=doMes(pag);
+  quadros([['Adiantamentos ('+mesRot(mesFunc)+')',reais(soma(pm,'Adiantamento'))],['Pagamentos de salário',reais(soma(pm,'Pagamento de salário'))],['Vales e outros',reais(soma(pm,'Vale / outro'))],['Total pago no mês',reais(soma(pm))]]);
+  t.appendChild(lm);
+  t.appendChild(junta(el('div',undefined,'a'),botao('+ Novo funcionário',function(){funcionarioForm({})},'p')));
+  if(['Ativos','Inativos','Todos'].indexOf(filtro)<0)filtro='Ativos';filtros(['Ativos','Inativos','Todos']);
+  var itens=todos.filter(function(f){return filtro==='Todos'||(filtro==='Ativos'?f.situacao!=='Inativo':f.situacao==='Inativo')});
+  listaBusca(itens,function(f){return [f.nome,f.funcao,f.telefone].join(' ')},function(f){
+    var meus=pag.filter(function(x){return x.funcionario===f.id}),mm=doMes(meus),ad=soma(mm,'Adiantamento'),ps=soma(mm,'Pagamento de salário'),vo=soma(mm,'Vale / outro'),sal=num(f.salario),resta=sal-ad-ps-vo;
+    var k=junta(el('div',undefined,'c'),el('b',f.nome),el('div',(f.funcao||'Função não informada')+(f.telefone?' · '+f.telefone:'')),el('div','Combinado por mês: '+(sal>0?reais(sal):'não informado')+(f.pix?' · PIX: '+f.pix:'')));
+    k.appendChild(el('div','Em '+mesRot(mesFunc)+': adiantamentos '+reais(ad)+' · pagamentos '+reais(ps)+(vo?' · vales '+reais(vo):'')));
+    if(sal>0)k.appendChild(junta(el('div'),selo(resta>0?'Falta pagar '+reais(resta):resta<0?'Pago a mais: '+reais(-resta):'✅ Quitado neste mês',resta>0?'amar':resta<0?'verm':'verde')));
+    var a=el('div',undefined,'a');
+    a.appendChild(botao('+ Adiantamento',function(){pagFuncForm(f,{},'Adiantamento')},'p'));
+    a.appendChild(botao('+ Pagamento',function(){pagFuncForm(f,{},'Pagamento de salário')},'p'));
+    a.appendChild(botao('Editar',function(){funcionarioForm(f)}));
+    var det=document.createElement('details'),sm=document.createElement('summary');sm.textContent='Todos os lançamentos ('+meus.length+')';det.appendChild(sm);
+    meus.sort(function(x,y){return String(y.data).localeCompare(String(x.data))}).forEach(function(x){
+      var l=junta(el('div',undefined,'c'),el('b',x.tipo+' · '+reais(num(x.valor))),el('div',br(String(x.data).slice(0,10))+(x.mesRef?' · ref. '+mesRot(x.mesRef):'')+(x.forma?' · '+x.forma:'')),x.obs?el('small',x.obs):null);
+      var b=el('div',undefined,'a');b.appendChild(botao('📎 Comprovante',function(){anexar('pagfunc',x.id)}));anexosGerais('pagfunc',x.id,b);b.appendChild(botao('Editar',function(){pagFuncForm(f,x)}));
+      l.appendChild(acoes('PagFunc',x,b));det.appendChild(l)});
+    return junta(k,a,det,acoes('Funcionarios',f,el('div',undefined,'a')),autor(f))});
+};
+
+// ---------- Contrato do time de competição (impressão em A4) ----------
+var CONTRATO_PADRAO="# AFLA – ESPORTE CLUBE LAGUNA\n## TERMO DE COMPROMISSO, RESPONSABILIDADE E EXCLUSIVIDADE ESPORTIVA\n**VOLEIBOL – TEMPORADA 2027**\n\n### IDENTIFICAÇÃO DO ATLETA\n\nNome completo: {{ATLETA}}\n\nData de nascimento: {{NASCIMENTO}}\n\nCPF: {{CPF_ATLETA}}     Categoria: {{CATEGORIA}}\n\nNome do responsável legal: {{RESPONSAVEL}}\n\nCPF do responsável: {{CPF_RESP}}\n\nTelefone: {{TELEFONE}}\n\nPor meio deste instrumento, a Associação Feminina do Jardim Laguna e Adjacências – AFLA/E.C. Laguna, doravante denominada **ENTIDADE**, e o atleta acima identificado, juntamente com seu responsável legal, quando menor de idade, firmam o presente Termo de Compromisso, Responsabilidade e Exclusividade Esportiva, mediante as seguintes cláusulas:\n\n### CLÁUSULA 1ª – DO OBJETO\n\nO presente termo tem como objetivo estabelecer as normas, responsabilidades, obrigações e condições de permanência do atleta nas equipes de competição de voleibol da AFLA/E.C. Laguna durante a temporada de 2027.\n\n### CLÁUSULA 2ª – DA EXCLUSIVIDADE ESPORTIVA\n\nDurante a vigência deste termo, o atleta compromete-se a manter exclusividade esportiva com a AFLA/E.C. Laguna no âmbito das equipes de competição de voleibol.\n\nSem autorização prévia e expressa da diretoria ou coordenação esportiva da entidade, fica vedado ao atleta:\n\n- Participar de treinamentos de outras equipes ou clubes de voleibol;\n- Participar de seletivas, avaliações ou testes em outras entidades esportivas;\n- Disputar campeonatos, torneios ou amistosos representando outra equipe;\n- Integrar simultaneamente outra equipe de competição de voleibol;\n- Representar outra instituição esportiva em competições.\n\nAtividades escolares, recreativas e demais situações excepcionais deverão ser avaliadas conforme sua natureza, respeitando os direitos do atleta.\n\n### CLÁUSULA 3ª – DO DESCUMPRIMENTO E DESLIGAMENTO\n\nO descumprimento injustificado da cláusula de exclusividade esportiva será considerado infração grave ao presente termo.\n\nCaso seja comprovado que o atleta participou de treinamentos ou representou outra equipe sem autorização, estará sujeito ao **desligamento da equipe de competição da AFLA/E.C. Laguna, inclusive na primeira ocorrência**, após comunicação formal e oportunidade de defesa e recurso.\n\nO desligamento poderá acarretar:\n\n- Perda da vaga na equipe de competição;\n- Cancelamento da bolsa esportiva ou isenção de mensalidade concedida em razão da participação na equipe;\n- Encerramento dos benefícios vinculados à equipe de competição;\n- Exclusão da relação de atletas representantes da entidade em competições.\n\nA decisão será formalizada pela diretoria ou coordenação esportiva, observando o regulamento interno, a legislação vigente e os direitos do atleta.\n\n### CLÁUSULA 4ª – DAS OBRIGAÇÕES DO ATLETA\n\nO atleta compromete-se a:\n\nI – Cumprir os horários estabelecidos para treinamentos e competições;\n\nII – Manter frequência, pontualidade, disciplina e comprometimento;\n\nIII – Respeitar professores, treinadores, diretores, colaboradores, colegas e adversários;\n\nIV – Zelar pelo patrimônio, materiais, uniformes, nome e imagem da entidade;\n\nV – Comunicar previamente faltas e apresentar justificativas quando necessário;\n\nVI – Cumprir as normas e orientações da coordenação esportiva;\n\nVII – Manter a documentação obrigatória devidamente atualizada;\n\nVIII – Demonstrar responsabilidade e comprometimento com a equipe.\n\n### CLÁUSULA 5ª – DAS OBRIGAÇÕES DA ENTIDADE\n\nA AFLA/E.C. Laguna compromete-se a:\n\nI – Proporcionar condições adequadas para o desenvolvimento esportivo do atleta;\n\nII – Disponibilizar acompanhamento técnico durante os treinamentos;\n\nIII – Promover um ambiente seguro, respeitoso e disciplinado;\n\nIV – Oferecer oportunidades de desenvolvimento e participação em competições, conforme planejamento, disponibilidade financeira e critérios técnicos;\n\nV – Respeitar a integridade física, moral e psicológica do atleta.\n\n### CLÁUSULA 6ª – DAS BOLSAS E BENEFÍCIOS ESPORTIVOS\n\nAs bolsas esportivas, isenções de mensalidade e demais benefícios eventualmente concedidos estarão condicionados ao cumprimento das obrigações estabelecidas neste termo e dos critérios previamente informados pela entidade.\n\nA concessão de benefícios não garante titularidade, convocação ou participação obrigatória em todas as competições.\n\n### CLÁUSULA 7ª – DA VIGÊNCIA E RESCISÃO\n\nO presente termo terá validade a partir da data de sua assinatura até 31 de dezembro de 2027.\n\nO atleta poderá solicitar seu desligamento voluntário a qualquer momento, mediante comunicação formal à coordenação esportiva, sem que este termo estabeleça multa ou impedimento à continuidade de sua prática esportiva em outra instituição.\n\nA obrigação de exclusividade será encerrada com o término do vínculo esportivo.\n\n### CLÁUSULA 8ª – DA NATUREZA DO VÍNCULO\n\nO presente instrumento destina-se à organização da participação esportiva não profissional, não constituindo, por si só, contrato de trabalho, promessa de remuneração ou vínculo empregatício.\n\n### CLÁUSULA 9ª – DA CIÊNCIA E CONCORDÂNCIA\n\nO atleta e seu responsável legal declaram ter lido, compreendido e aceitado as condições estabelecidas neste documento, estando cientes das consequências decorrentes do seu descumprimento.\n\nPor estarem de acordo, as partes assinam o presente termo.\n\n**Contagem/MG, ______ de __________________ de __________.**\n\n__________________________________________________\n\n**Assinatura do atleta**\n\n__________________________________________________\n\n**Assinatura do responsável legal (quando menor de idade)**\n\n__________________________________________________\n\n**Coordenação Esportiva – AFLA/E.C. Laguna**\n\n__________________________________________________\n\n**Diretoria – AFLA/E.C. Laguna**\n\n__________________________________________________\n\n**Testemunha 1 – Nome e CPF**\n\n__________________________________________________\n\n**Testemunha 2 – Nome e CPF**\n\n---\n\n**AFLA/E.C. LAGUNA**\n\n*Disciplina, respeito, compromisso e responsabilidade.*";
+function contratoValores(p){
+  var f=p?(fichaDoAno(p,p.ano||'2026')||p):{},menor=p&&p.respNome&&String(p.respNome).trim();
+  var mods=p?[[f.modalidade,f.turma],[f.modalidade2,f.turma2]].filter(function(x){return x[0]==='Vôlei'||(!x[0]&&x[1])}).map(function(x){return String(x[1]||'').toUpperCase()}).filter(Boolean):[];
+  return {ATLETA:p?p.nome:'',NASCIMENTO:p&&p.nascimento?br(String(p.nascimento).slice(0,10)):'',CPF_ATLETA:p?(p.cpf||''):'',CATEGORIA:mods.join(' / '),
+    RESPONSAVEL:menor||'',CPF_RESP:menor?(p.respCpf||''):'',TELEFONE:p?(p.telefone||p.respTelefone||''):''};
+}
+function contratoTexto(){return (dados.Config&&dados.Config.contratoCompeticao)||CONTRATO_PADRAO}
+// Desenha o texto (formato simples: # título, ## subtítulo, ### cláusula, - lista, **negrito**, *itálico*, --- linha) em folha A4
+function contratoHtml(p){
+  var V=contratoValores(p),box=el('div');box.style.cssText='font-family:Arial,sans-serif;font-size:12px;line-height:1.38;text-align:justify;color:#000;overflow:hidden';
+  var inline=function(par,txt){String(txt).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).forEach(function(x){if(!x)return;if(/^\*\*.*\*\*$/.test(x)){var b=el('b',x.slice(2,-2));par.appendChild(b)}else if(/^\*.*\*$/.test(x)){var i=el('i',x.slice(1,-1));par.appendChild(i)}else par.appendChild(document.createTextNode(x))})};
+  var campos=function(par,linha){
+    var partes=linha.split(/(\{\{[A-Z_]+\}\})/);
+    partes.forEach(function(x){var m=x.match(/^\{\{([A-Z_]+)\}\}$/);
+      if(!m){if(x)par.appendChild(document.createTextNode(x));return}
+      var v=V[m[1]],sp=el('span');
+      if(v){sp.textContent=v;sp.style.cssText='font-weight:bold;border-bottom:1px solid #000;padding:0 4px'}
+      else{sp.textContent='_'.repeat(m[1]==='NASCIMENTO'?18:m[1]==='CPF_ATLETA'||m[1]==='CATEGORIA'?24:m[1]==='CPF_RESP'||m[1]==='TELEFONE'?30:44)}
+      par.appendChild(sp)})};
+  var linhas=contratoTexto().replace(/\r/g,'').split(/\n\s*\n/),ass=[],lista=null;
+  var fechaAss=function(){
+    if(!ass.length)return;var g=el('div');g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:44px 28px;margin:46px 0 14px;page-break-inside:avoid;break-inside:avoid';
+    ass.forEach(function(x){var c=el('div');c.style.cssText='text-align:center;font-size:11.5px;break-inside:avoid';var l=el('div');l.style.cssText='border-top:1px solid #000;padding-top:3px;font-weight:bold';l.textContent=x;c.appendChild(l);g.appendChild(c)});
+    box.appendChild(g);ass=[]};
+  linhas.forEach(function(bloco){
+    var ls=bloco.split('\n').filter(function(x){return x.trim()});
+    if(ls.length&&ls.every(function(x){return /^- /.test(x)})){fechaAss();var u=el('ul');u.style.cssText='margin:0 0 8px 18px;padding:0;text-align:left';ls.forEach(function(x){var li=el('li');li.style.margin='2px 0';inline(li,x.slice(2));u.appendChild(li)});box.appendChild(u);return}
+    ls.forEach(function(l){
+      var t=l.trim();
+      if(/^_{10,}$/.test(t)){ass.push(null);return}
+      if(ass.length&&ass[ass.length-1]===null){var m=t.match(/^\*\*(.*)\*\*$/);ass[ass.length-1]=m?m[1]:t;return}
+      fechaAss();
+      if(/^# /.test(t)){var h=el('div');h.style.cssText='text-align:center;font-weight:bold;font-size:17px;margin:0 0 4px';h.textContent=t.slice(2);box.appendChild(h);return}
+      if(/^## /.test(t)){var h2=el('div');h2.style.cssText='text-align:center;font-weight:bold;font-size:13.5px;margin:0 0 4px';h2.textContent=t.slice(3);box.appendChild(h2);return}
+      if(/^### /.test(t)){var h3=el('div');h3.style.cssText='font-weight:bold;font-size:12.5px;margin:12px 0 5px;page-break-after:avoid;break-after:avoid';h3.textContent=t.slice(4);box.appendChild(h3);return}
+      if(/^---+$/.test(t)){var hr=el('hr');hr.style.cssText='border:0;border-top:1px solid #000;margin:16px 0 8px';box.appendChild(hr);return}
+      var pr=el('p');pr.style.margin='0 0 7px';
+      if(/^\*\*.*\*\*$/.test(t)&&(box.children.length<4||(box.lastChild&&box.lastChild.tagName==='HR'))){pr.style.cssText='text-align:center;margin:0 0 4px;font-size:13px';inline(pr,t)}
+      else if(/^\*[^*]+\*$/.test(t)){pr.style.cssText='text-align:center;margin:0';inline(pr,t)}
+      else if(/\{\{/.test(t)){pr.style.cssText='margin:0 0 9px;text-align:left';campos(pr,t)}
+      else inline(pr,t);
+      box.appendChild(pr)});
+  });
+  fechaAss();
+  if(box.lastChild)box.lastChild.style.marginBottom='0';
+  box.querySelectorAll('p').forEach(function(x){x.style.orphans=3;x.style.widows=3});
+  return box;
+}
+function telaContratoImp(p){
+  editando=true;var t=$('tela'),pg=el('div');pg.id='listaImp';
+  var ctl=el('div',undefined,'c semimp');
+  junta(ctl,el('p',p?'Contrato de '+p.nome+'. Confira e imprima em folha A4.':'Contrato em branco para preencher à mão. Confira e imprima em folha A4.'),junta(el('div',undefined,'a'),botao('Voltar',function(){editando=false;desenhar()}),botao('🖨️ Imprimir (A4)',function(){
+    var e=$('pgp');if(!e){e=el('style');e.id='pgp';document.head.appendChild(e)}e.textContent='@page{size:A4 portrait;margin:14mm}';
+    document.body.classList.add('pl');try{window.print()}finally{setTimeout(function(){document.body.classList.remove('pl')},800)}},'p')));
+  pg.appendChild(contratoHtml(p));
+  t.replaceChildren(el('h1','Contrato do time de competição'),ctl,pg);window.scrollTo(0,0);
+}
+function editarContrato(){
+  formulario('Texto do contrato',[['Texto',[['contratoCompeticao','Texto (deixe uma linha em branco entre os parágrafos). Use # título, ## subtítulo, ### cláusula, - para lista, **negrito**. Campos que o sistema preenche: {{ATLETA}} {{NASCIMENTO}} {{CPF_ATLETA}} {{CATEGORIA}} {{RESPONSAVEL}} {{CPF_RESP}} {{TELEFONE}}','area']]]],{contratoCompeticao:(dados.Config&&dados.Config.contratoCompeticao)||CONTRATO_PADRAO},function(v,falha){
+    var txt=v.contratoCompeticao.trim(),pad=txt===CONTRATO_PADRAO.trim();
+    servidor('salvarConfig',[token,{contratoCompeticao:pad?'':txt}],function(){editando=false;aviso('Texto do contrato salvo.');atualizar(desenhar)},falha)});
+}
+TELAS.contrato=function(){
+  var t=$('tela');titulo('Contrato do time de competição','Escolha o atleta para imprimir o contrato já preenchido, ou imprima um em branco. Folha A4.');
+  var a=el('div',undefined,'a');a.appendChild(botao('🖨️ Contrato em branco',function(){telaContratoImp(null)},'p'));
+  if(eu.perfil==='admin')a.appendChild(botao('✏️ Editar o texto do contrato',editarContrato));
+  t.appendChild(a);
+  t.appendChild(el('small','Aparecem os alunos ativos de Vôlei (o contrato é de voleibol).','m'));
+  listaBusca(alunos().filter(function(p){return mods(p).indexOf('Vôlei')>=0}).sort(function(x,y){return x.nome.localeCompare(y.nome)}),function(p){return p.nome+' '+(p.turma||'')+' '+(p.modalidade||'')},function(p){
+    return junta(el('div',undefined,'c'),el('b',p.nome),el('div',categoriaAluno(p)),junta(el('div',undefined,'a'),botao('🖨️ Contrato deste atleta',function(){telaContratoImp(p)},'p')))});
+};
+
 var CAT_DESP=['Material esportivo','Transporte','Alimentação / lanche','Evento / torneio','Manutenção / reforma','Conta (luz, água, internet)','Uniformes / camisas','Arbitragem / inscrição','Outros'];
 var FORMAS_DESP=['Dinheiro','Pix','Cartão','Transferência','Outro'];
 function despesaForm(r){
@@ -2256,7 +2412,7 @@ TELAS.divulgacao=function(){
 };
 
 // ---------- Navegação ----------
-var MENU=[['geral','📊','Visão Geral','Geral'],['meuprof','🧑‍🏫','Minha área','Minha área'],['prel','📝','Meus relatórios','Relatórios'],['pturma','✅','Presença da turma','Presença'],['pfin','💰','Atrasos e valor a receber','Atrasos'],['pnotas','📝','Notas dos alunos','Notas'],['prank','🏆','Desempenho','Ranking'],['pbol','🎓','Boletim escolar','Boletim'],['experimental','🧪','Aulas experimentais','Experim.'],['uniformes','👕','Uniformes','Uniformes'],['fotosaulas','📸','Fotos das aulas','Fotos'],['fichas','👥','Alunos & Fichas','Fichas'],['presenca','✅','Presença & QR','Presença'],['listas','🖨️','Listas de presença (imprimir)','Listas'],['cobranca','🔔','Cobrança (sem valores)','Cobrança'],['docs','📄','Documentos','Docs'],['financeiro','💰','Financeiro','Financeiro'],['justificativas','📎','Justificativas de falta','Justif.'],['despesas','💸','Despesas extras da ONG','Despesas'],['boletos','💳','Boletos a pagar','Boletos'],['docsong','🏛️','Documentação da ONG','Docs ONG'],['categorias','🏷️','Categorias por idade','Categorias'],['exalunos','👋','Ex-alunos','Ex-alunos'],['boletim','🎓','Boletim escolar','Boletim'],['agenda','📅','Agenda e horários','Agenda'],['divulgacao','📣','Divulgação','Divulgar'],['professores','🧑‍🏫','Professores','Prof.'],['relprof','📝','Relatórios dos professores','Relat. prof.'],['config','⚙️','Configurações','Ajustes']];
+var MENU=[['geral','📊','Visão Geral','Geral'],['meuprof','🧑‍🏫','Minha área','Minha área'],['prel','📝','Meus relatórios','Relatórios'],['pchamada','📋','Fazer chamada','Chamada'],['pturma','✅','Presença da turma','Presença'],['pfin','💰','Atrasos e valor a receber','Atrasos'],['pnotas','📝','Notas dos alunos','Notas'],['prank','🏆','Desempenho','Ranking'],['pbol','🎓','Boletim escolar','Boletim'],['experimental','🧪','Aulas experimentais','Experim.'],['uniformes','👕','Uniformes','Uniformes'],['fotosaulas','📸','Fotos das aulas','Fotos'],['fichas','👥','Alunos & Fichas','Fichas'],['presenca','✅','Presença & QR','Presença'],['listas','🖨️','Listas de presença (imprimir)','Listas'],['contrato','📝','Contrato time de competição','Contrato'],['cobranca','🔔','Cobrança (sem valores)','Cobrança'],['docs','📄','Documentos','Docs'],['financeiro','💰','Financeiro','Financeiro'],['justificativas','📎','Justificativas de falta','Justif.'],['despesas','💸','Despesas extras da ONG','Despesas'],['funcionarios','👷','Funcionários (adiantamentos e pagamentos)','Funcionários'],['boletos','💳','Boletos a pagar','Boletos'],['docsong','🏛️','Documentação da ONG','Docs ONG'],['categorias','🏷️','Categorias por idade','Categorias'],['exalunos','👋','Ex-alunos','Ex-alunos'],['boletim','🎓','Boletim escolar','Boletim'],['agenda','📅','Agenda e horários','Agenda'],['divulgacao','📣','Divulgação','Divulgar'],['professores','🧑‍🏫','Professores','Prof.'],['relprof','📝','Relatórios dos professores','Relat. prof.'],['config','⚙️','Configurações','Ajustes']];
 function ir(n){if(dados&&!posso(n)){aviso('Sua conta não tem acesso a esta parte.');return}aba=n;filtro='Todos';busca='';desenhar();window.scrollTo(0,0)}
 function desenhar(){
   if(!dados)return;editando=false;diaMod=gMod;$('tela').replaceChildren();
@@ -2285,7 +2441,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='39 (11/12/2026)';
+var VERSAO_TELA='45 (11/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
