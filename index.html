@@ -1567,6 +1567,12 @@ TELAS.config=function(){
   a.appendChild(botao('Trocar minha senha',minhaSenha));a.appendChild(botao('📄 Regras em PDF',pdfRegras));c.appendChild(a);t.appendChild(c);
   if(!adm)return;
   t.appendChild(junta(el('div',undefined,'c'),el('h2','Backup'),el('p','Uma cópia da planilha é feita sozinha todo dia, por volta das 2h, na pasta "Backups Conect AFLA" do Google Drive (ficam as últimas 30). O botão abaixo faz uma cópia na hora. Não compartilhe as cópias.'),botao('Fazer backup agora',function(){var b=this;b.disabled=true;servidor('fazerBackup',[token],function(n){aviso('Criado: '+n);b.disabled=false},function(){b.disabled=false})},'k')));
+  if(adm){var zd=el('input');zd.type='date';zd.max=hoje();zd.value=hoje();var zc=el('input');zc.placeholder='Digite ZERAR';zc.autocomplete='off';
+    var zl1=el('label','Apagar as presenças até o dia'),zl2=el('label','Para confirmar, digite ZERAR');zl1.appendChild(zd);zl2.appendChild(zc);
+    t.appendChild(junta(el('div',undefined,'c'),el('h2','Zerar presenças'),el('p','Apaga as presenças (faltas e presenças dos alunos) até o dia escolhido, para começar a contar do zero. Antes de apagar, o sistema faz uma cópia de segurança da planilha. Mensalidades e cadastros não são mexidos.'),zl1,zl2,
+      botao('Zerar presenças',function(){var b=this;if(!zd.value){aviso('Escolha o dia.');return}if(zc.value.trim().toUpperCase()!=='ZERAR'){aviso('Digite ZERAR para confirmar.');return}
+        if(b.textContent!=='Confirmar: apagar tudo até '+br(zd.value)){b.textContent='Confirmar: apagar tudo até '+br(zd.value);return}
+        b.disabled=true;servidor('zerarPresencas',[token,zd.value,zc.value],function(r){aviso(r.apagadas+' presença(s) apagada(s). Cópia de segurança: '+r.backup);b.disabled=false;b.textContent='Zerar presenças';zc.value='';atualizar(desenhar)},function(){b.disabled=false})},'w')))}
   var eq=junta(el('div',undefined,'c'),el('h2','Equipe'),botao('+ Nova conta',function(){conta({})},'p'));
   dados.Usuarios.forEach(function(u){eq.appendChild(junta(el('p'),el('b',u.nome+' '),el('span',u.login+' · '+u.perfil+' · '+(u.ativo==='sim'?'ativa':'bloqueada')+' '),u.login!=='admin'?botao('Editar',function(){conta(u)}):null,(u.login!=='admin'&&u.login!==eu.login)?botao('Excluir',function(){var b=this;if(b.textContent!=='Confirmar exclusão de '+u.nome){b.textContent='Confirmar exclusão de '+u.nome;return}b.disabled=true;servidor('excluirUsuario',[token,u.login],function(){aviso('Conta excluída');atualizar(desenhar)},function(){b.disabled=false})}):null))});t.appendChild(eq);
   var h=junta(el('div',undefined,'c'),el('h2','Histórico de alterações'));var area=el('div');
@@ -2481,7 +2487,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='47 (11/12/2026)';
+var VERSAO_TELA='48 (12/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
