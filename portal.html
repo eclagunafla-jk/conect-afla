@@ -45,7 +45,7 @@ function chamar(n,args){
 function servidor(n,args,ok,falha){
   chamar(n,args).then(ok||function(){},function(e){
     var m=String(e.message).replace(/^Error: /,'');
-    if(falha&&falha(m)===true)return;if(m.indexOf('SESSAO')>=0)sair();aviso(m)});
+    if(falha&&falha(m)===true)return;if(m.indexOf('SESSAO')>=0||m.indexOf('TROCAR')>=0)sair();aviso(m)});
 }
 function hoje(){var x=new Date();return new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 var br=function(v){return v?String(v).split('-').reverse().join('/'):''};
@@ -143,6 +143,7 @@ T.faltas=function(){
 T.mens=function(){
   var t=$('tela');t.appendChild(junta(el('div'),el('h1','Mensalidades'),el('p','Enviou o pagamento? Anexe o comprovante. A secretaria confere e dá baixa.','m')));
   if(d.pix)t.appendChild(junta(el('div',undefined,'c'),el('b','Chave PIX: '),el('span',d.pix),junta(el('div',undefined,'a'),botao('Copiar chave',function(){copiar(d.pix)}))));
+  cartaoSaldo(t);
   d.mensalidades.forEach(function(m){
     var env=d.comprovantes.filter(function(x){return x.ref===m.id}),k=junta(el('div',undefined,'c'),el('b',br(m.mes)),
       el('div',m.forma==='Isento'?'Isento neste mês (nada a pagar)':reais(m.valor)+' · '+(m.pagamento?'pago em '+br(m.pagamento)+(m.forma?' ('+m.forma+')':''):'vence em '+br(m.vencimento))),m.forma==='Isento'?selo('Isento'):selo(status(m)));
@@ -154,6 +155,14 @@ T.mens=function(){
   });
   if(!d.mensalidades.length)t.appendChild(el('p','Nenhuma mensalidade registrada.'));
 };
+function saldoPortal(){return (d.creditos||[]).reduce(function(s,c){var v=Number(String(c.valor).replace(',','.'))||0;return s+(c.tipo==='Débito'?-v:v)},0)}
+function cartaoSaldo(t){
+  var l=d.creditos||[];if(!l.length)return;var s=saldoPortal();
+  var k=junta(el('div',undefined,'c'),el('b','💳 Seu saldo'),s>0?selo('Crédito de '+reais(s),'verde'):s<0?selo('Falta pagar '+reais(-s),'verm'):selo('Saldo zerado','cinza'));
+  k.appendChild(el('div',s>0?'Você tem crédito (pagou a mais). A secretaria usa esse valor nas próximas mensalidades.':s<0?'Existe uma diferença a pagar. Fale com a secretaria.':'Nada pendente.','m'));
+  l.forEach(function(c){k.appendChild(el('div',br(c.data)+' · '+(c.tipo==='Débito'?'Débito':'Crédito')+' '+reais(c.valor)+' · '+c.motivo,'m'))});
+  t.appendChild(k);
+}
 T.aulas=function(){
   var t=$('tela');t.appendChild(junta(el('div'),el('h1','Aulas'),el('p','Ano letivo '+d.ano,'m')));
   d.turmas.forEach(function(x){
@@ -274,7 +283,7 @@ T.senha=function(){
   f.onsubmit=function(ev){ev.preventDefault();var v=function(n){return f.elements.namedItem(n).value};
     if(v('nova')!==v('conf')){aviso('As senhas novas não conferem.');return}
     ok.disabled=true;servidor('trocarSenhaAluno',[token,v('atual'),v('nova')],function(){aviso('Senha trocada com sucesso.');f.reset();ok.disabled=false},function(){ok.disabled=false})};
-  t.appendChild(junta(el('div'),el('h1','Minha conta'),el('p',d.nome+' · '+d.matricula,'m')));t.appendChild(f);
+  t.appendChild(junta(el('div'),el('h1','Minha conta'),el('p',d.nome+' · '+d.matricula,'m'),el('p','Para entrar você usa o seu primeiro e último nome (sem acento) ou a matrícula, e a sua senha.','m')));t.appendChild(f);
 };
 
 
@@ -343,11 +352,23 @@ function desenhar(){
 }
 function sair(){token='';d=null;aba='inicio';$('menu').hidden=true;$('sair').hidden=true;telaLogin()}
 function telaLogin(){
-  var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Portal do Aluno'),el('p','Entre com a matrícula e a senha que a secretaria enviou.'));
-  [['Matrícula (ex.: AFLA-123)','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'current-password':'username';l.appendChild(i);f.appendChild(l)});
+  var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Portal do Aluno'),el('p','Entre com o seu primeiro e último nome (ou a matrícula) e a sua senha. No primeiro acesso a senha é a sua data de nascimento, só números (ddmmaaaa). Exemplo: 15062012.'));
+  [['Login: primeiro e último nome (ou matrícula)','text'],['Senha (1º acesso: data de nascimento, ex.: 15062012)','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'current-password':'username';l.appendChild(i);f.appendChild(l)});
   var ok=el('button','Entrar','p');f.appendChild(ok);
-  f.onsubmit=function(ev){ev.preventDefault();ok.disabled=true;var i=f.querySelectorAll('input');
-    servidor('entrarAluno',[i[0].value,i[1].value],function(r){token=r.token;$('tela').replaceChildren(el('p','Carregando...'));
+  f.onsubmit=function(ev){ev.preventDefault();ok.disabled=true;var i=f.querySelectorAll('input'),sn=i[1].value;
+    servidor('entrarAluno',[i[0].value,sn],function(r){token=r.token;$('tela').replaceChildren(el('p','Carregando...'));
+      carregar(function(){if(d&&d.trocar){telaPrimeiroAcesso(sn);return}$('menu').hidden=false;$('sair').hidden=false;aba='inicio';desenhar()})},function(){ok.disabled=false})};
+  $('tela').replaceChildren(f);
+}
+// Primeiro acesso (entrou com a data de nascimento): precisa criar uma senha própria antes de ver qualquer dado.
+function telaPrimeiroAcesso(atual){
+  var f=el('form',undefined,'entrar');
+  junta(f,el('h2','Bem-vindo(a), '+primeiro(d.nome)+'!'),el('p','Para a sua segurança, crie agora uma senha só sua (6 ou mais caracteres). Não use a data de nascimento.'),el('p','Depois, para entrar, use o login "'+(d.login||'primeiro e último nome')+'" (primeiro e último nome, sem acento) ou a matrícula '+d.matricula+', e a senha que você criou.','m'));
+  [['nova','Nova senha'],['conf','Repita a nova senha']].forEach(function(x){var l=el('label',x[1]),i=el('input');i.type='password';i.name=x[0];i.required=true;i.minLength=6;i.autocomplete='new-password';l.appendChild(i);f.appendChild(l)});
+  var ok=el('button','Salvar e entrar','p');f.appendChild(ok);
+  f.onsubmit=function(ev){ev.preventDefault();var v=function(n){return f.elements.namedItem(n).value};
+    if(v('nova')!==v('conf')){aviso('As senhas não conferem.');return}
+    ok.disabled=true;servidor('trocarSenhaAluno',[token,atual,v('nova')],function(){aviso('Senha criada! Guarde-a com você.');$('tela').replaceChildren(el('p','Carregando...'));
       carregar(function(){$('menu').hidden=false;$('sair').hidden=false;aba='inicio';desenhar()})},function(){ok.disabled=false})};
   $('tela').replaceChildren(f);
 }
