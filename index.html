@@ -1133,6 +1133,43 @@ function painelAtivos(){
   box.appendChild(el('small','Aluno com duas modalidades aparece nas duas linhas, mas conta uma vez no total. "Sem cobrança lançada" = aluno com mensalidade na ficha mas sem cobrança neste mês: use o botão "Conferir mensalidades".','m'));
   t.appendChild(box);
 }
+var finEmDia=false,emDiaMes='',emDiaSel=null;
+function painelEmDia(){
+  if(!emDiaMes)emDiaMes=hoje().slice(0,7);
+  var t=$('tela'),box=junta(el('div',undefined,'c'),el('h3','Pagos, isentos e inadimplentes por turma'));
+  var l=el('label','Mês'),mi=el('input');mi.type='month';mi.value=emDiaMes;mi.onchange=function(){if(mi.value){emDiaMes=mi.value;emDiaSel=null;desenhar()}};l.appendChild(mi);box.appendChild(l);
+  var ano=emDiaMes.slice(0,4),h=hoje(),pid={};dados.Pessoas.forEach(function(p){pid[p.id]=p});var gr={};
+  dados.Mensalidades.forEach(function(m){if(m.mes!==emDiaMes)return;var p=pid[m.pessoa];if(!p)return;
+    var f=fichaDoAno(p,ano)||p,ts=[];if(f.turma)ts.push([f.modalidade,f.turma]);if(f.turma2&&String(f.turma2).trim().toUpperCase()!==String(f.turma||'').trim().toUpperCase())ts.push([f.modalidade2||f.modalidade,f.turma2]);if(!ts.length)ts.push([f.modalidade,'SEM TURMA']);
+    var st=m.forma==='Isento'?'isento':m.pagamento?'pago':(m.vencimento&&m.vencimento<h?'inad':'avencer');
+    ts.forEach(function(x){var tn=String(x[1]).trim().toUpperCase(),sx=p.sexo==='Feminino'?'Feminino':p.sexo==='Masculino'?'Masculino':'';
+      if(sx&&tn.indexOf(sx.toUpperCase().slice(0,4))>=0)sx='';
+      var rot=[x[0],tn,sx].filter(Boolean).join(' ');var g=gr[rot]=gr[rot]||{pago:[],isento:[],inad:[],avencer:[]};g[st].push(p.nome)})});
+  var ks=Object.keys(gr).sort();
+  if(!ks.length){box.appendChild(el('p','Nenhuma cobrança lançada em '+mesRot(emDiaMes)+'.','m'));t.appendChild(box);return}
+  var tot={pago:0,isento:0,inad:0,avencer:0};
+  ks.forEach(function(k){var g=gr[k];['pago','isento','inad','avencer'].forEach(function(c){tot[c]+=g[c].length});
+    var b=botao(k+' — Pagos '+g.pago.length+' · Isentos '+g.isento.length+' · Inadimplentes '+g.inad.length+(g.avencer.length?' · A vencer '+g.avencer.length:''),function(){emDiaSel=emDiaSel===k?null:k;desenhar()},g.inad.length?'p':'w');
+    b.style.cssText='display:block;width:100%;text-align:left;margin:4px 0';box.appendChild(b);
+    if(emDiaSel===k){var d=junta(el('div',undefined,'c'));[['pago','Pagos','verde'],['isento','Isentos','azul'],['inad','Inadimplentes','verm'],['avencer','A vencer','amar']].forEach(function(x){if(g[x[0]].length){d.appendChild(junta(el('div'),selo(x[1]+': '+g[x[0]].length,x[2])));d.appendChild(el('small',g[x[0]].sort().join(' · ')))}});box.appendChild(d)}});
+  box.appendChild(el('b','TOTAL — Pagos '+tot.pago+' · Isentos '+tot.isento+' · Inadimplentes '+tot.inad+(tot.avencer?' · A vencer '+tot.avencer:'')));
+  box.appendChild(el('small','Inadimplente = mensalidade do mês com vencimento passado e sem pagamento. Toque na linha para ver os nomes. Aluno com duas turmas aparece nas duas. Aluno já renovado para outro ano aparece na turma que tinha no ano do mês. O sexo vem da ficha e só é acrescentado quando o nome da turma ainda não o diz.','m'));
+  t.appendChild(box);
+}
+function telaRepasse(){
+  editando=true;var t=$('tela');
+  t.replaceChildren(botao('Voltar',function(){editando=false;desenhar()}),el('h1','Conferir repasse dos professores'),el('p','Para cada turma: quanto entrou no mês, quantos pagaram e quanto vai para cada professor. Serve para ver se as turmas estão ligadas aos professores (aba Professores).','m'));
+  var l=el('label','Mês'),mi=el('input');mi.type='month';mi.value=mesAnterior();l.appendChild(mi);t.appendChild(l);var area=el('div');t.appendChild(area);
+  function carrega(){area.replaceChildren(el('p','Conferindo...'));servidor('conferirRepasse',[token,mi.value],function(r){area.replaceChildren();
+    area.appendChild(junta(el('div',undefined,'c'),el('b','Entrou em '+mesRot(r.mes)+': '+reais(r.recebido)),el('div','Vai para os professores: '+reais(r.repasse)),el('div','Fica com a ONG: '+reais(Math.round((r.recebido-r.repasse)*100)/100))));
+    if(r.semProfessor.length)area.appendChild(junta(el('div',undefined,'c'),selo('⚠️ Turmas que receberam e não estão ligadas a nenhum professor','verm'),el('div',r.semProfessor.map(function(x){return x.turma+' ('+reais(x.recebido)+')'}).join(' · ')),el('small','Abra Professores, escolha o professor e ligue a turma (com o mesmo nome da ficha dos alunos) para o ano certo.')));
+    else area.appendChild(el('p','✅ Todas as turmas que receberam estão ligadas a um professor.','m'));
+    var tb=el('table');tb.style.cssText='border-collapse:collapse;font-size:13px;width:100%';var cab=el('tr');['Turma','Pagos/cobrados','Entrou','Professor(es)'].forEach(function(x){cab.appendChild(el('th',x))});tb.appendChild(cab);
+    r.turmas.forEach(function(x){var tr=el('tr');[x.rotulo.trim(),x.pagos+'/'+x.cobrados+(x.isentos?' ('+x.isentos+' isentos)':''),reais(x.recebido),x.professores.length?x.professores.map(function(p){return p.nome+' '+reais(p.valor)+' ('+p.percentual+'%)'}).join(' · '):'— sem professor —'].forEach(function(v){var td=el('td',v);td.style.cssText='padding:4px 6px;border-top:1px solid #8884';tr.appendChild(td)});tb.appendChild(tr)});
+    var w=el('div');w.style.overflowX='auto';w.appendChild(tb);area.appendChild(w);
+    area.appendChild(el('small','O valor de cada professor já considera o percentual dele, a divisão da turma, aluno com duas turmas, isenções e a data a partir da qual ele recebe por aquele aluno. Por isso o repasse pode ser menor que o percentual vezes o que entrou.','m'))},function(){area.replaceChildren(el('p','Não consegui conferir agora. Tente de novo.'))})}
+  mi.onchange=carrega;carrega();
+}
 function telaConferir(){
   editando=true;var t=$('tela');
   t.replaceChildren(botao('Voltar',function(){editando=false;desenhar()}),el('h1','Conferir mensalidades'),el('p','O sistema confere se todo aluno ativo tem a mensalidade lançada, com o valor certo da ficha (já com a bolsa). Primeiro mostra o que encontrou; só corrige quando você pedir.','m'));
@@ -1162,7 +1199,8 @@ TELAS.financeiro=function(){
   quadros([['Recebido mês anterior ('+mesRot(mAnt)+')',reais(rAnt)],['Recebido este mês ('+mesRot(mAt)+')',reais(rAt)],['A vencer',reais(vencer)],['Em atraso',reais(atras)]]);
   quadros([['Alunos ativos (toque para ver por modalidade)',String(alunos().filter(passaMC).length),finAtivos?'▲ fechar':'▼ abrir',function(){finAtivos=!finAtivos;desenhar()}],['Ex-alunos',String(dados.Pessoas.filter(ehEx).filter(passaMC).length)]]);
   if(finAtivos)painelAtivos();
-  $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Cobrança avulsa',function(){novaMensalidade({})}),botao('💸 Despesa extra',function(){ir('despesas')},'w'),botao('🔧 Conferir mensalidades',telaConferir,'w'),botao('👷 Funcionários',function(){ir('funcionarios')},'w')));if(['Todos','Em atraso','A vencer','Pagos'].indexOf(filtro)<0)filtro='Todos';filtros(['Todos','Em atraso','A vencer','Pagos']);
+  if(finEmDia)painelEmDia();
+  $('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Cobrança avulsa',function(){novaMensalidade({})}),botao('💸 Despesa extra',function(){ir('despesas')},'w'),botao('🔧 Conferir mensalidades',telaConferir,'w'),botao('📊 Em dia por turma',function(){finEmDia=!finEmDia;desenhar()},finEmDia?'on':'w'),botao('🔎 Conferir repasse dos professores',telaRepasse,'w'),botao('👷 Funcionários',function(){ir('funcionarios')},'w')));if(['Todos','Em atraso','A vencer','Pagos'].indexOf(filtro)<0)filtro='Todos';filtros(['Todos','Em atraso','A vencer','Pagos']);
   var recente=function(x){return x.lista.some(function(m){return m.mes===mAt||m.mes===mAnt})},pagoRec=function(x){return x.lista.some(function(m){return (m.mes===mAt||m.mes===mAnt)&&(m.pagamento||m.forma==='Isento')})};
   var itens=agrupaPorAluno().filter(function(x){return passaMC(x.p)&&(x.atraso.length||x.avencer.length||recente(x))})
     .filter(function(x){return filtro==='Todos'||(filtro==='Em atraso'?x.atraso.length>0:filtro==='A vencer'?x.avencer.length>0:pagoRec(x))})
@@ -2576,7 +2614,7 @@ function atualizar(fim){
   });
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='50 (12/12/2026)';
+var VERSAO_TELA='52 (14/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
