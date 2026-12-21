@@ -538,10 +538,12 @@ function criaPasta(chave,rotulo,n,forca){
   d.addEventListener('toggle',function(){if(!forca)pastasAbertas[chave]=d.open});d.corpo=corpo;return d;
 }
 // Lista com busca e pastas recolhíveis. caminho(r) devolve os nomes das pastas, ex.: ['Vôlei','Sub 14'].
+// Busca sem diferenciar maiúscula, acento ou espaço a mais (jose acha José).
+function semAc(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()}
 function listaPastas(itens,texto,cartao,caminho,chaveBase){
   var i=el('input');i.placeholder='Buscar...';i.value=busca;i.id='busca';var g=el('div');junta($('tela'),i,el('p'),g);
-  function f(){busca=i.value;g.replaceChildren();var q=busca.toLowerCase().trim(),arv={},n=0;
-    itens.filter(function(r){return texto(r).toLowerCase().indexOf(q)>=0}).forEach(function(r){
+  function f(){busca=i.value;g.replaceChildren();var q=semAc(busca),arv={},n=0;
+    itens.filter(function(r){return semAc(texto(r)).indexOf(q)>=0}).forEach(function(r){
       var no=arv;(caminho(r)||[]).forEach(function(c){no[c]=no[c]||{};no=no[c]});(no.__itens=no.__itens||[]).push(r);n++});
     function conta(no){var t=(no.__itens||[]).length;Object.keys(no).forEach(function(k){if(k!=='__itens')t+=conta(no[k])});return t}
     function pinta(no,alvo,pref){
@@ -554,8 +556,8 @@ function listaPastas(itens,texto,cartao,caminho,chaveBase){
 }
 function listaBusca(itens,texto,cartao){
   var i=el('input');i.placeholder='Buscar...';i.value=busca;i.id='busca';var g=el('div',undefined,'g');junta($('tela'),i,el('p'),g);
-  function f(){busca=i.value;g.replaceChildren();var q=busca.toLowerCase();
-    itens.filter(function(r){return texto(r).toLowerCase().indexOf(q)>=0}).forEach(function(r){g.appendChild(cartao(r))});
+  function f(){busca=i.value;g.replaceChildren();var q=semAc(busca);
+    itens.filter(function(r){return semAc(texto(r)).indexOf(q)>=0}).forEach(function(r){g.appendChild(cartao(r))});
     if(!g.firstChild)g.appendChild(el('p','Nada por aqui ainda.'))}
   i.oninput=f;f();
 }
@@ -1636,9 +1638,9 @@ function categoriasDoAno(p,ano){
 var renovou2027=function(p){return p.ano==='2027'&&histAno(p).some(function(x){return x.ano==='2026'})};
 function buscaFichas(itens,texto,cartao){
   var i=el('input');i.placeholder='Buscar aluno pelo nome ou matrícula...';var g=el('div',undefined,'g');junta($('tela'),i,g);
-  i.oninput=function(){var q=i.value.toLowerCase().trim();g.replaceChildren();if(q.length<2)return;
-    var r=itens.filter(function(p){return texto(p).toLowerCase().indexOf(q)>=0}).slice(0,40);
-    r.forEach(function(p){g.appendChild(cartao(p))});if(!r.length)g.appendChild(el('p','Ninguém encontrado.'))};
+  i.oninput=function(){var q=semAc(i.value);g.replaceChildren();if(q.length<2)return;
+    var todos=itens.filter(function(p){return semAc(texto(p)).indexOf(q)>=0}),r=todos.slice(0,80);
+    r.forEach(function(p){g.appendChild(cartao(p))});if(!r.length)g.appendChild(el('p','Ninguém encontrado com esse nome.'));if(todos.length>r.length)g.appendChild(el('p','Mostrando os primeiros 80 de '+todos.length+'. Digite mais letras do nome.','m'))};
 }
 function fichasInicio(visivel,texto,cartao){
   var base=dados.Pessoas.filter(visivel),a26=base.filter(function(p){return ehAtivoAluno(p)&&fichaDoAno(p,'2026')}),a27=base.filter(function(p){return ehAtivoAluno(p)&&fichaDoAno(p,'2027')&&p.ano==='2027'});
@@ -1646,7 +1648,7 @@ function fichasInicio(visivel,texto,cartao){
   var vai=function(f){return function(){pastaFicha=null;filtro=f;desenhar()}};
   quadros([['📁 2026',a26.length+' alunos',a26.filter(renovou2027).length+' já renovaram para 2027',vai('2026')],['📁 2027',a27.length+' alunos',a27.filter(function(p){return !renovou2027(p)}).length+' novos em 2027',vai('2027')],['👥 Professores e outros',outros.length,'',vai('Professores e outros')]]);
   $('tela').appendChild(el('small','Toque em 2026 ou 2027 para ver as pastas de cada categoria, e dentro delas as fichas. Ou busque um nome abaixo.','m'));
-  buscaFichas(base,texto,cartao);
+  buscaFichas(dados.Pessoas,texto,cartao);
 }
 function fichasAno(ano,visivel,texto,cartao){
   var base=dados.Pessoas.filter(function(p){return visivel(p)&&ehAtivoAluno(p)&&fichaDoAno(p,ano)&&(ano==='2026'||p.ano==='2027')});
@@ -1674,7 +1676,7 @@ function fichasAno(ano,visivel,texto,cartao){
   $('tela').appendChild(g);
   if(!base.length)$('tela').appendChild(el('p','Nenhum aluno com ficha em '+ano+' neste filtro.'));
   $('tela').appendChild(el('small','Aluno com duas categorias aparece nas duas pastas, mas conta uma vez no total. A categoria vem da ficha de cada aluno naquele ano letivo (a ficha de 2026 continua guardada depois de renovar para 2027).','m'));
-  buscaFichas(base,texto,cartao);
+  buscaFichas(dados.Pessoas,texto,cartao);
 }
 TELAS.fichas=function(){
   titulo('Alunos & Fichas');$('tela').appendChild(junta(el('div',undefined,'a'),botao('+ Nova ficha',function(){ficha({})},'p'),botao('🔄 Renovar para 2027',telaRenovar,'w'),eu.perfil==='admin'?botao('🧹 Limpeza: desfazer renovação / duplicados',telaLimpeza,'w'):el('span'),botao('🖨️ Imprimir (ficha em branco, listas)',function(){ir('impficha')},'w'),botao('📨 Reenviar saudação (2026)',function(){ir('reenvio')},'p')));
@@ -2844,7 +2846,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='58 (18/12/2026)';
+var VERSAO_TELA='59 (21/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
