@@ -718,7 +718,7 @@ function cartaoAniversarios(){
 
 // ---------- Inscrições online 2027 (renovação pelo portal e matrícula dos selecionados na seletiva) ----------
 var subInsc='Pendente';
-function linkMatricula(){var l=linkPortal();if(!l)return '';if(/script\.google\.com/.test(l))return '';return l.split('#')[0].split('?')[0]+'?m=1'}
+function linkMatricula(n){var l=linkPortal();if(!l)return '';if(/script\.google\.com/.test(l))return '';return l.split('#')[0].split('?')[0]+'?m='+(n||1)}
 TELAS.inscricoes=function(){
   titulo('Inscrições 2027','Renovações feitas pelo Portal do Aluno e matrículas dos selecionados na seletiva. Nada entra nas fichas sem você aprovar.');
   var t=$('tela'),lista=dados.Inscricoes||[],adm=eu.perfil==='admin',cfg=dados.Config||{};
@@ -729,7 +729,13 @@ TELAS.inscricoes=function(){
   var lm=linkMatricula(),lp=linkPortal();
   c.appendChild(el('p','Alunos atuais (renovar): entram no Portal do Aluno e tocam em "Renovar 2027". Mande o link do portal de sempre.','m'));
   if(lp){c.appendChild(el('small',lp.split('?')[0]));c.appendChild(junta(el('div',undefined,'a'),botao('Copiar link do portal',function(){try{navigator.clipboard.writeText(lp.split('?')[0]).then(function(){aviso('Link copiado')})}catch(e){aviso('Copie manualmente.')}}),zap('Compartilhar no WhatsApp','','')||null))}
-  c.appendChild(el('p','Selecionados na seletiva (matrícula nova): link de matrícula, sem precisar de login.','m'));
+  var lg=linkMatricula(2);
+  c.appendChild(el('p','Inscrição ONLINE aberta a todos (quem não é aluno e não veio da seletiva): link de inscrição, sem login e sem código.','m'));
+  if(lg){var mg='Inscrições 2027 abertas no '+(cfg.instituicao||'E.C. Laguna / AFLA')+'! 🏐💚🩷\nFaça a inscrição online pelo link:\n'+lg+'\n\nDepois de enviar, nossa secretaria entra em contato pelo WhatsApp para confirmar a vaga.';
+    c.appendChild(el('small',lg));
+    c.appendChild(junta(el('div',undefined,'a'),botao('Copiar mensagem com o link',function(){try{navigator.clipboard.writeText(mg).then(function(){aviso('Mensagem copiada')})}catch(e){aviso('Copie manualmente.')}},'p'),(function(){var a=el('a','💬 Abrir no WhatsApp','b w');a.href='https://wa.me/?text='+encodeURIComponent(mg);a.target='_blank';a.rel='noopener';return a})()));
+  }else c.appendChild(el('p','⚠️ O link só funciona no endereço do GitHub (o que termina em portal.html). Em Configurações, no campo "Endereço do Portal do Aluno", coloque o link do GitHub.','m'));
+  c.appendChild(el('p','Selecionados na seletiva (matrícula nova): link de matrícula, sem precisar de login, com código.','m'));
   if(lm){
     var msg='Parabéns por ter sido selecionado(a) na seletiva '+(cfg.instituicao||'AFLA')+'! 🎉\nFaça a matrícula 2027 pelo link:\n'+lm+(cfg.codigoSeletiva?'\n\nCódigo: '+cfg.codigoSeletiva:'');
     c.appendChild(el('small',lm));
@@ -737,9 +743,10 @@ TELAS.inscricoes=function(){
   }else c.appendChild(el('p','⚠️ O link de matrícula só funciona no endereço do GitHub (o que termina em portal.html). Em Configurações, no campo "Endereço do Portal do Aluno", coloque o link do GitHub.','m'));
   if(adm){
     var ci=el('input');ci.value=cfg.codigoSeletiva||'';ci.placeholder='Ex.: AFLA27 (vazio = sem código)';ci.maxLength=30;var lc=el('label','Código da seletiva (quem recebe o link precisa digitar)');lc.appendChild(ci);
+    var sg=el('select');[['sim','Inscrição geral ABERTA'],['nao','Inscrição geral FECHADA']].forEach(function(o){var x=el('option',o[1]);x.value=o[0];sg.appendChild(x)});sg.value=cfg.inscricaoGeralAberta==='nao'?'nao':'sim';var lgl=el('label','Link de inscrição aberta a todos (sem seletiva)');lgl.appendChild(sg);
     var sa=el('select');[['sim','Inscrições ABERTAS'],['nao','Inscrições FECHADAS']].forEach(function(o){var x=el('option',o[1]);x.value=o[0];sa.appendChild(x)});sa.value=cfg.inscricoesAbertas==='nao'?'nao':'sim';var ls=el('label','Situação (vale para renovação e matrícula)');ls.appendChild(sa);
-    junta(c,lc,ls,botao('Salvar',function(){var b=this;b.disabled=true;servidor('salvarConfig',[token,{codigoSeletiva:ci.value.trim(),inscricoesAbertas:sa.value}],function(){aviso('Salvo');atualizar(desenhar)},function(){b.disabled=false})},'k'));
-  }else c.appendChild(el('small','Código: '+(cfg.codigoSeletiva||'sem código')+' · '+(cfg.inscricoesAbertas==='nao'?'inscrições fechadas':'inscrições abertas')));
+    junta(c,lc,lgl,ls,botao('Salvar',function(){var b=this;b.disabled=true;servidor('salvarConfig',[token,{codigoSeletiva:ci.value.trim(),inscricoesAbertas:sa.value,inscricaoGeralAberta:sg.value}],function(){aviso('Salvo');atualizar(desenhar)},function(){b.disabled=false})},'k'));
+  }else c.appendChild(el('small','Código: '+(cfg.codigoSeletiva||'sem código')+' · '+(cfg.inscricoesAbertas==='nao'?'inscrições fechadas':'inscrições abertas')+' · inscrição geral '+(cfg.inscricaoGeralAberta==='nao'?'fechada':'aberta')));
   c.appendChild(el('small','Cuidado: quem tiver o link pode enviar um pedido. Por isso existe o código, um limite de pedidos por hora e a sua aprovação antes de virar ficha.','m'));
   t.appendChild(c);
   // Lista
@@ -748,7 +755,7 @@ TELAS.inscricoes=function(){
   var vis=lista.filter(function(x){return x.status===subInsc}).sort(function(a,b){return String(b.criadoEm).localeCompare(String(a.criadoEm))});
   if(!vis.length)t.appendChild(el('p','Nenhuma inscrição '+subInsc.toLowerCase().replace('pendente','pendente')+'.','m'));
   vis.forEach(function(x){
-    var k=junta(el('div',undefined,'c'),junta(el('h2',x.nome+' '),selo(x.tipo==='Renovação'?'🔄 Renovação':'🏐 Seletiva',x.tipo==='Renovação'?'verde':'amar')));
+    var k=junta(el('div',undefined,'c'),junta(el('h2',x.nome+' '),selo(x.tipo==='Renovação'?'🔄 Renovação':x.tipo==='Matrícula'?'📝 Inscrição online':'🏐 Seletiva',x.tipo==='Renovação'?'verde':x.tipo==='Matrícula'?'azul':'amar')));
     var id=idade(String(x.nascimento||'').slice(0,10));
     k.appendChild(el('div','Nascimento: '+(x.nascimento?br(String(x.nascimento).slice(0,10)):'—')+(id?' ('+id.a+' anos)':'')+' · pedido '+(x.protocolo||'')+' · '+quando(x.criadoEm)));
     k.appendChild(el('div','Quer: '+[[x.modalidade,x.turma],[x.modalidade2,x.turma2]].map(function(m){return m.filter(Boolean).join(' · ')}).filter(Boolean).join(' + ')+(x.turma?'':' (turma a definir)')));
@@ -2959,7 +2966,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='63 (21/12/2026)';
+var VERSAO_TELA='64 (21/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});

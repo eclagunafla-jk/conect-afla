@@ -359,7 +359,7 @@ function telaLogin(){
     servidor('entrarAluno',[i[0].value,sn],function(r){token=r.token;$('tela').replaceChildren(el('p','Carregando...'));
       carregar(function(){if(d&&d.trocar){telaPrimeiroAcesso(sn);return}$('menu').hidden=false;$('sair').hidden=false;aba='inicio';desenhar()})},function(){ok.disabled=false})};
   var mt=el('div',undefined,'entrar');mt.style.cssText='background:none;padding:0;margin-top:0';
-  var bm=botao('🏐 Fui selecionado(a) na seletiva: fazer matrícula 2027',telaMatricula,'w');bm.type='button';
+  var bm=botao('🏐 Fui selecionado(a) na seletiva: fazer matrícula 2027',function(){telaMatricula()},'w');bm.type='button';
   $('tela').replaceChildren(f,junta(mt,bm));
 }
 // Primeiro acesso (entrou com a data de nascimento): precisa criar uma senha própria antes de ver qualquer dado.
@@ -391,12 +391,13 @@ function blocoTurma(f,turmas,mod,turma,mod2,turma2){
   junta(wrap,monta('modalidade','turma','Modalidade *','Turma de 2027',mod,turma,true,false),monta('modalidade2','turma2','2ª modalidade (se for fazer duas)','Turma da 2ª modalidade',mod2,turma2,false,true));
   f.appendChild(wrap);
 }
-function telaMatricula(){
+function telaMatricula(origem){
+  var geral=origem==='geral';
   $('menu').hidden=true;$('sair').hidden=true;token='';d=null;
   $('tela').replaceChildren(el('p','Carregando...'));
-  servidor('inscricaoInfo',[],function(info){
+  servidor('inscricaoInfo',[geral?'geral':''],function(info){
     var f=el('form',undefined,'c');
-    junta(f,el('h2','Matrícula 2027 · '+info.instituicao),el('p','Formulário para quem foi selecionado(a) na seletiva. Depois de enviar, a secretaria confere os dados e entra em contato pelo WhatsApp. A matrícula só vale depois dessa confirmação.','m'));
+    junta(f,el('h2',(geral?'Inscrição online 2027 · ':'Matrícula 2027 · ')+info.instituicao),el('p',(geral?'Formulário de inscrição para 2027. ':'Formulário para quem foi selecionado(a) na seletiva. ')+'Depois de enviar, a secretaria confere os dados e entra em contato pelo WhatsApp. A vaga só vale depois dessa confirmação.','m'));
     if(!info.aberta){f.appendChild(el('p','As inscrições estão fechadas no momento. Fale com a secretaria.'));f.appendChild(botao('← Voltar ao login',telaLogin));$('tela').replaceChildren(f);return}
     if(info.exigeCodigo)f.appendChild(inputF('Código da seletiva (informado pela secretaria) *','codigo','text',true,30));
     f.appendChild(el('h3','Dados do aluno'));
@@ -412,7 +413,7 @@ function telaMatricula(){
     var la=el('label'),ck=el('input');ck.type='checkbox';ck.name='aceite';ck.style.cssText='display:inline-block;width:auto;margin-right:8px';la.appendChild(ck);la.appendChild(document.createTextNode('Confirmo que as informações estão corretas.'));f.appendChild(la);
     var ok=el('button','Enviar matrícula','p');f.appendChild(ok);f.appendChild(botao('← Voltar ao login',telaLogin));
     f.onsubmit=function(ev){ev.preventDefault();if(!ck.checked){aviso('Marque que as informações estão corretas.');return}
-      var v={};[].forEach.call(f.elements,function(x){if(x.name&&x.type!=='checkbox')v[x.name]=x.value});v.aceite='Sim';ok.disabled=true;
+      var v={};[].forEach.call(f.elements,function(x){if(x.name&&x.type!=='checkbox')v[x.name]=x.value});v.aceite='Sim';if(geral)v.origem='geral';ok.disabled=true;
       servidor('inscreverOnline',[v],function(r){
         var c=junta(el('div',undefined,'c'),el('h2','✅ Matrícula enviada!'),el('p','Recebemos os dados de '+v.nome+'. Número do pedido: '+r.protocolo+'.'),el('p','A secretaria vai conferir e entrar em contato pelo WhatsApp informado para confirmar a vaga, a turma e a mensalidade.','m'));
         $('tela').replaceChildren(c);window.scrollTo(0,0)},function(){ok.disabled=false})};
@@ -439,7 +440,7 @@ T.renov=function(){
   if(r.aberta&&!(r.ultimo&&r.ultimo.status==='Pendente')){var b=junta(el('div',undefined,'c'),el('h2','🔄 Renovação 2027 aberta'),el('p','Garanta a vaga de '+primeiro(d.nome)+' em 2027.'),botao('Renovar agora',function(){ir('renov')},'p'));$('tela').insertBefore(b,$('tela').firstChild)}}})();
 (function(){var ini2=T.inicio;T.inicio=function(){ini2();var h=hoje().split('-'),n=String(d.nascimento||'').slice(0,10).split('-');
   if(n.length===3&&n[1]===h[1]&&n[2]===h[2]){var c=junta(el('div',undefined,'c'),el('h2','🎉🏐 FELIZ ANIVERSÁRIO, '+primeiro(d.nome).toUpperCase()+'! 💚🩷'),el('p','Hoje é dia de celebrar você! O E.C. Laguna / AFLA deseja um aniversário repleto de alegria, saúde, amor e muitas bênçãos!'),el('p','Que Deus ilumine seus caminhos, fortaleça seus sonhos e permita que você conquiste muitas vitórias, dentro e fora das quadras. Que nunca faltem motivos para sorrir, aprender e evoluir!'),el('p','Continue se dedicando, acreditando no seu potencial e correndo atrás dos seus objetivos!'),el('p','Parabéns pelo seu dia! 🥳🎂'),el('small','Com carinho, E.C. LAGUNA / AFLA 💚🩷 · Formando atletas, construindo oportunidades!'));c.style.cssText='background:linear-gradient(135deg,#00874a,#d61f52);color:#fff;border:3px solid #ffd54a';[].forEach.call(c.querySelectorAll('h2,p,small'),function(x){x.style.color='#fff'});$('tela').insertBefore(c,$('tela').firstChild)}}})();
-$('marca').src=LOGO;$('sair').onclick=sair;if(/[?&]m=1(&|$)/.test(location.search))telaMatricula();else telaLogin();
+$('marca').src=LOGO;$('sair').onclick=sair;if(/[?&]m=2(&|$)/.test(location.search))telaMatricula('geral');else if(/[?&]m=1(&|$)/.test(location.search))telaMatricula();else telaLogin();
 
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.google&&google.script)){navigator.serviceWorker.register('sw.js').catch(function(){})}
 </script></body></html>
