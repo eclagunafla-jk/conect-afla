@@ -1792,7 +1792,7 @@ TELAS.config=function(){
   var c=junta(el('div',undefined,'c'),el('h2','Dados do clube'));
   CFG.forEach(function(x){c.appendChild(el('div',x[1]+': '+(dados.Config[x[0]]||'não informado')))});
   var a=el('div',undefined,'a');if(adm)a.appendChild(botao('Editar dados, preços e horários',function(){formulario('Dados do clube',[['Dados',CFG]],Object.assign({instituicao:inst()},dados.Config),function(v,falha){servidor('salvarConfig',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)})},'p'));
-  a.appendChild(botao('Trocar minha senha',minhaSenha));a.appendChild(botao('📄 Regras em PDF',pdfRegras));c.appendChild(a);t.appendChild(c);
+  a.appendChild(botao('Trocar meu nome',meuNome));a.appendChild(botao('Trocar minha senha',minhaSenha));a.appendChild(botao('📄 Regras em PDF',pdfRegras));c.appendChild(a);t.appendChild(c);
   if(!adm)return;
   t.appendChild(junta(el('div',undefined,'c'),el('h2','Backup'),el('p','Uma cópia da planilha é feita sozinha todo dia, por volta das 2h, na pasta "Backups Conect AFLA" do Google Drive (ficam as últimas 30). O botão abaixo faz uma cópia na hora. Não compartilhe as cópias.'),botao('Fazer backup agora',function(){var b=this;b.disabled=true;servidor('fazerBackup',[token],function(n){aviso('Criado: '+n);b.disabled=false},function(){b.disabled=false})},'k')));
   if(adm){var zd=el('input');zd.type='date';zd.max=hoje();zd.value=hoje();var zc=el('input');zc.placeholder='Digite ZERAR';zc.autocomplete='off';
@@ -1817,6 +1817,7 @@ function conta(u){
   a.parentNode.insertBefore(q,a);
 }
 var posso=function(a){if(eu.perfil==='professor')return ['meuprof','pturma','pchamada','pfin','pnotas','prank','pbol','fotosaulas','prel'].indexOf(a)>=0;if(a==='categorias'||a==='exalunos')a='fichas';if(a==='experimental')a='fichas';if(a==='boletos'||a==='docsong'||a==='despesas')a='financeiro';if(a==='relprof')a='professores';if(a==='funcionarios')a='financeiro';if(a==='contrato'||a==='reenvio')a='fichas';if(a==='recibos')return dados.acessos.indexOf('financeiro')>=0||dados.acessos.indexOf('cobranca')>=0;if(a==='impalunos'||a==='impficha')a='fichas';if(HUBS[a])return HUBS[a].subs.some(function(x){return posso(x[0])});if(a==='justificativas'||a==='listas'||a==='fotosaulas')a='presenca';return a==='geral'||a==='config'||dados.acessos.indexOf(a)>=0};
+function meuNome(){formulario('Trocar meu nome',[['Nome',[['nome','Como seu nome deve aparecer (ex.: Katia)']]]],{nome:eu.nome},function(v,falha){servidor('trocarMeuNome',[token,v.nome],function(){sair();aviso('Nome trocado. Entre novamente.')},falha)})}
 function minhaSenha(){formulario('Trocar minha senha',[['Senha',[['atual','Senha atual','password'],['nova','Nova senha (8 ou mais)','password']]]],{},function(v,falha){servidor('trocarSenha',[token,v.atual,v.nova],function(){sair();aviso('Senha trocada. Entre novamente.')},falha)})}
 
 // ---------- Professores ----------
@@ -2846,7 +2847,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='59 (21/12/2026)';
+var VERSAO_TELA='60 (21/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
