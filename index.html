@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#00874a"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AFLA">
 <style>
+.niver{background:linear-gradient(135deg,#00874a,#d61f52);color:#fff;border-radius:18px;padding:16px 18px;margin:0 0 16px;border:4px solid #ffd54a;box-shadow:0 0 0 0 #ffd54a99;animation:niverPulsa 1.8s infinite}
+.niver h2{margin:0 0 8px;font-size:22px;color:#fff}.niver .nv{background:#ffffff26;border-radius:12px;padding:10px 12px;margin:8px 0}.niver .nv b{font-size:19px}.niver .nv.ok{opacity:.6}.niver small{color:#fff}
+.niver .nb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.niver .nb a,.niver .nb button{background:#fff;color:#07100b;font-weight:700;border:0;border-radius:12px;padding:10px 14px;text-decoration:none;cursor:pointer;font-size:15px}
+.niver.fim{animation:none;padding:8px 14px;border-width:2px}.niver.fim h2{font-size:15px;margin:0}
+@keyframes niverPulsa{0%{box-shadow:0 0 0 0 #ffd54acc}70%{box-shadow:0 0 0 16px #ffd54a00}100%{box-shadow:0 0 0 0 #ffd54a00}}
 :root{--v:#00874a;--vv:#00c96b;--r:#d61f52;--k:#07100b;--c:#fff;--f:#f2f5f3;--m:#5d6b63}
 [hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:15px system-ui,Arial,sans-serif;background:var(--f);color:#101a14}
@@ -661,6 +666,41 @@ function aniversariantesSemana(){
   });
   return grupos;
 }
+// Mensagem de aniversário do clube (a mesma em todos os envios).
+var MSG_NIVER='🎉🏐 FELIZ ANIVERSÁRIO! 💚🩷\nHoje é dia de celebrar você! O E.C. Laguna / AFLA deseja um aniversário repleto de alegria, saúde, amor e muitas bênçãos!\nQue Deus ilumine seus caminhos, fortaleça seus sonhos e permita que você conquiste muitas vitórias, dentro e fora das quadras. Que nunca faltem motivos para sorrir, aprender e evoluir!\nContinue se dedicando, acreditando no seu potencial e correndo atrás dos seus objetivos!\nParabéns pelo seu dia! 🥳🎂\nCom carinho,\nE.C. LAGUNA / AFLA 💚🩷\nFormando atletas, construindo oportunidades!';
+function niverFeito(p){try{return localStorage.getItem('aflaNiver:'+hoje()+':'+p.id)==='1'}catch(e){return false}}
+function niverMarca(p,v){try{if(v)localStorage.setItem('aflaNiver:'+hoje()+':'+p.id,'1');else localStorage.removeItem('aflaNiver:'+hoje()+':'+p.id)}catch(e){}}
+// Quem faz aniversário HOJE (alunos ativos e professores ativos), sem depender dos filtros da tela.
+function aniversariantesHoje(){
+  var h=hoje().split('-').map(Number),a=h[0],bissexto=(a%4===0&&a%100!==0)||a%400===0,r=[];
+  dados.Pessoas.forEach(function(p){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(p.nascimento||''))return;
+    if(!(p.tipo==='Professor'?p.situacao==='Ativo':ehAtivoAluno(p)))return;
+    var n=p.nascimento.split('-').map(Number),dia=n[2];if(n[1]===2&&dia===29&&!bissexto)dia=28;
+    if(n[1]===h[1]&&dia===h[2])r.push({p:p,idade:a-n[0]});
+  });
+  return r.sort(function(x,y){return x.p.nome.localeCompare(y.p.nome)});
+}
+// Faixa grande no topo de TODAS as telas no dia do aniversário, até marcar que a mensagem foi enviada.
+function bannerNiver(){
+  if(eu.perfil==='professor'||!dados||!dados.Pessoas)return null;
+  var l=aniversariantesHoje();if(!l.length)return null;
+  var pend=l.filter(function(x){return !niverFeito(x.p)});
+  if(!pend.length){var f=junta(el('div',undefined,'niver fim'),el('h2','🎂 Aniversariantes de hoje: '+l.map(function(x){return x.p.nome.split(' ')[0]}).join(', ')+' — todos parabenizados ✅'));return f}
+  var b=junta(el('div',undefined,'niver'),el('h2','🎂🎉 HOJE É ANIVERSÁRIO! Não esqueça de parabenizar!'));
+  l.forEach(function(x){
+    var p=x.p,ok=niverFeito(p),row=junta(el('div',undefined,'nv'+(ok?' ok':'')),el('b','🥳 '+p.nome),el('div',x.idade+' anos · '+(p.tipo==='Professor'?'Professor(a)':(categoriaAluno(p)||'sem categoria'))));
+    var bt=el('div',undefined,'nb'),n=numeroZap(zapPessoa(p));
+    if(ok){bt.appendChild(el('span','✅ Mensagem enviada'));var d=el('button','Desfazer');d.type='button';d.onclick=function(){niverMarca(p,false);desenhar()};bt.appendChild(d)}
+    else{
+      if(n){var a=el('a','💬 Enviar parabéns no WhatsApp');a.href='https://wa.me/'+n+'?text='+encodeURIComponent(MSG_NIVER);a.target='_blank';a.rel='noopener';a.onclick=function(){setTimeout(function(){if(confirm('Você enviou a mensagem para '+p.nome.split(' ')[0]+'? OK = marcar como enviada.')){niverMarca(p,true);desenhar()}},1500)};bt.appendChild(a)}
+      else bt.appendChild(el('span','⚠️ Sem WhatsApp cadastrado na ficha'));
+      var m=el('button','✅ Já enviei');m.type='button';m.onclick=function(){niverMarca(p,true);desenhar()};bt.appendChild(m);
+    }
+    junta(row,bt);b.appendChild(row)});
+  b.appendChild(el('small','Toque em "Enviar parabéns", o WhatsApp abre com a mensagem pronta; é só apertar enviar. Esta faixa fica em todas as abas até você marcar "Já enviei".'));
+  return b;
+}
 function cartaoAniversarios(){
   var c=junta(el('div',undefined,'c'),el('h2','🎂 Aniversariantes da semana')),g=aniversariantesSemana(),ordem=['Vôlei','Balé','Futsal','Outra','Sem modalidade'],achou=false;
   ordem.concat(Object.keys(g).filter(function(m){return ordem.indexOf(m)<0})).forEach(function(m){
@@ -668,7 +708,7 @@ function cartaoAniversarios(){
     c.appendChild(el('b',m));
     g[m].sort(function(a,b){return a.ordem-b.ordem||a.p.nome.localeCompare(b.p.nome)}).forEach(function(x){
       var linha=junta(el('p'),el('span',x.p.nome+' · '+x.data+' ('+x.quando+') · '+x.idade+' anos '),
-        zap('Parabenizar',zapPessoa(x.p),'Parabéns, '+x.p.nome.split(' ')[0]+'! 🎉 A família '+inst()+' deseja um feliz aniversário, com muita saúde, alegria e conquistas!'));
+        zap('Parabenizar',zapPessoa(x.p),MSG_NIVER));
       c.appendChild(linha);
     });
   });
@@ -2888,6 +2928,7 @@ function desenhar(){
   if(!posso(aba))aba=eu.perfil==='professor'?'meuprof':'geral';
   navLista().filter(function(m){return posso(m[0])}).forEach(function(m){var b=botao('',function(){ir(m[0])},m[0]===aba?'on':'');junta(b,el('span',m[1]),document.createTextNode(largo?m[2]:m[3]));$('menu').appendChild(b)});
   TELAS[aba]();
+  var bn=bannerNiver();if(bn)$('tela').insertBefore(bn,$('tela').firstChild);
 }
 var ultimo='';
 // Quem saiu (Ex-aluno) some de todas as abas e listas; fica só em Ex-alunos e em Uniformes. Os dados continuam guardados na planilha.
@@ -2918,7 +2959,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='62 (21/12/2026)';
+var VERSAO_TELA='63 (21/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
