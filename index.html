@@ -778,6 +778,119 @@ TELAS.inscricoes=function(){
     t.appendChild(k);
   });
 };
+
+// ---------- Convites e confirmação de presença (eventos, aulas, reuniões) ----------
+var convAberto='',convNovo=false,convFiltro='Todos';
+var MSG_CONVITE='Olá, {nome}! 👋 Aqui é do {instituicao}.\n\n📌 {titulo}\n📅 {data} às {hora}\n📍 {local}\n\nVocê confirma presença? Responda em 1 toque:\n{link}';
+var MSG_ABERTO='Olá! Aqui é do {instituicao}. 🏐\n\n📌 {titulo}\n📅 {data} às {hora}\n📍 {local}\n\nConfirme se você vem (leva 1 minuto):\n{link}';
+var MSG_LEMBRETE='Olá, {nome}! Ainda não recebemos sua confirmação para "{titulo}" ({data} às {hora}). Pode responder em 1 toque?\n{link}';
+function convLink(r){var l=linkPortal();if(!l||/script\.google\.com/.test(l))return '';return l.split('#')[0].split('?')[0]+'?c='+r.codigo}
+function convTexto(modelo,c,r){
+  var l=convLink(r),t=String(modelo||'').replace(/\{nome\}/g,String(r.nome||'').split(' ')[0]).replace(/\{titulo\}/g,c.titulo).replace(/\{data\}/g,c.data?br(c.data):'').replace(/\{hora\}/g,c.hora||'').replace(/\{local\}/g,c.local||'').replace(/\{instituicao\}/g,inst());
+  t=l?t.replace(/\{link\}/g,l):t.replace(/\{link\}/g,'(responda aqui com SIM ou NÃO)');
+  return t.replace(/ às \s*\n/g,'\n').replace(/📍 \s*\n/g,'').replace(/\n{3,}/g,'\n\n');
+}
+function convContagem(c){
+  var rs=(dados.ConvitesResp||[]).filter(function(r){return r.convite===c.id}),n={Vou:0,'Não vou':0,Talvez:0,'':0};
+  rs.forEach(function(r){n[r.resposta||'']++});return {total:rs.length,vou:n['Vou'],nao:n['Não vou'],talvez:n['Talvez'],sem:n['']};
+}
+TELAS.convites=function(){
+  var t=$('tela'),lista=(dados.Convites||[]).slice().sort(function(a,b){return String(b.data).localeCompare(String(a.data))});
+  if(convNovo){convNovoForm();return}
+  var c=convAberto?lista.filter(function(x){return x.id===convAberto})[0]:null;
+  if(c){convDetalhe(c);return}
+  titulo('Convites e confirmações','Mande convite de evento, aula, jogo ou reunião pelo WhatsApp e veja quem confirmou. Cada pessoa recebe uma mensagem sua, com o nome dela e um link para responder em 1 toque.');
+  t.appendChild(botao('➕ Novo convite',function(){convNovo=true;desenhar()},'p'));
+  if(!convLink({codigo:'x'}))t.appendChild(junta(el('div',undefined,'c'),el('p','⚠️ Para o link de resposta funcionar, o "Endereço do Portal do Aluno" em Configurações precisa ser o link do GitHub (o que termina em portal.html). Sem isso, a mensagem pede para a pessoa responder SIM ou NÃO e você marca a resposta na mão.','m')));
+  if(!lista.length)t.appendChild(el('p','Nenhum convite ainda. Toque em "Novo convite".','m'));
+  lista.forEach(function(x){var n=convContagem(x);
+    var k=junta(el('div',undefined,'c'),junta(el('h2',x.titulo+' '),selo(x.status==='Encerrado'?'Encerrado':'Aberto',x.status==='Encerrado'?'cinza':'verde')),el('div',(x.tipo||'Evento')+' · '+(x.data?br(x.data):'')+(x.hora?' às '+x.hora:'')+(x.local?' · '+x.local:'')),
+      el('div','✅ '+n.vou+' vão · ❌ '+n.nao+' não vão · 🤔 '+n.talvez+' talvez · ⏳ '+n.sem+' sem resposta (de '+n.total+')'));
+    k.appendChild(botao('Abrir',function(){convAberto=x.id;convFiltro='Todos';desenhar()}));t.appendChild(k)});
+};
+function convDetalhe(c){
+  var t=$('tela'),rs=(dados.ConvitesResp||[]).filter(function(r){return r.convite===c.id}).sort(function(a,b){return a.nome.localeCompare(b.nome)}),n=convContagem(c);
+  t.appendChild(botao('← Voltar aos convites',function(){convAberto='';desenhar()}));
+  t.appendChild(junta(el('div',undefined,'c'),junta(el('h2',c.titulo+' '),selo(c.status==='Encerrado'?'Encerrado':'Aberto',c.status==='Encerrado'?'cinza':'verde')),el('div',(c.tipo||'Evento')+' · '+(c.data?br(c.data):'')+(c.hora?' às '+c.hora:'')+(c.local?' · '+c.local:''))));
+  quadros([['✅ Vão',n.vou,'',function(){convFiltro='Vou';desenhar()}],['❌ Não vão',n.nao,'',function(){convFiltro='Não vou';desenhar()}],['🤔 Talvez',n.talvez,'',function(){convFiltro='Talvez';desenhar()}],['⏳ Sem resposta',n.sem,'cobrar',function(){convFiltro='Sem resposta';desenhar()}]]);
+  var fb=el('div',undefined,'a');['Todos','Vou','Não vou','Talvez','Sem resposta'].forEach(function(o){fb.appendChild(botao(o,function(){convFiltro=o;desenhar()},convFiltro===o?'k':''))});t.appendChild(fb);
+  var ac=el('div',undefined,'a');
+  ac.appendChild(botao('📋 Copiar lista dos que vão',function(){var l=rs.filter(function(r){return r.resposta==='Vou'}).map(function(r){return '• '+r.nome}).join('\n');try{navigator.clipboard.writeText(c.titulo+' — confirmados ('+n.vou+'):\n'+l).then(function(){aviso('Lista copiada')})}catch(e){aviso('Copie manualmente.')}}));
+  ac.appendChild(botao(c.status==='Encerrado'?'Reabrir convite':'Encerrar convite',function(){servidor('encerrarConvite',[token,c.id,c.status==='Encerrado'],function(){atualizar(desenhar)})}));
+  if(eu.perfil==='admin')ac.appendChild(botao('🗑️ Apagar',function(){var b=this;if(b.textContent!=='Confirmar: apagar convite e respostas'){b.textContent='Confirmar: apagar convite e respostas';b.className+=' p';return}servidor('apagarConvite',[token,c.id],function(){convAberto='';aviso('Convite apagado');atualizar(desenhar)})}));
+  t.appendChild(ac);
+  // Link aberto: para quem ainda não é aluno (ex.: selecionados da seletiva).
+  var lb=linkPortal(),ka=junta(el('div',undefined,'c'),el('h2','🔗 Link aberto (quem ainda não é aluno)'));
+  if(c.codigoAberto&&lb&&!/script\.google\.com/.test(lb)){
+    var la=lb.split('#')[0].split('?')[0]+'?v='+c.codigoAberto;
+    var ma=MSG_ABERTO.replace(/\{instituicao\}/g,inst()).replace(/\{titulo\}/g,c.titulo).replace(/\{data\}/g,c.data?br(c.data):'').replace(/\{hora\}/g,c.hora||'').replace(/\{local\}/g,c.local||'').replace(/\{link\}/g,la).replace(/ às \s*\n/g,'\n');
+    ka.appendChild(el('p','Mande este link para os selecionados (no grupo, na lista de transmissão ou um a um). Cada pessoa digita nome e WhatsApp e responde. As respostas aparecem aqui embaixo.','m'));
+    ka.appendChild(el('small',la));
+    var kb=el('div',undefined,'a');kb.appendChild(botao('Copiar mensagem com o link',function(){try{navigator.clipboard.writeText(ma).then(function(){aviso('Mensagem copiada')})}catch(e){aviso('Copie manualmente.')}},'p'));
+    var wa=el('a','💬 Escolher contato no WhatsApp','b w');wa.href='https://wa.me/?text='+encodeURIComponent(ma);wa.target='_blank';wa.rel='noopener';kb.appendChild(wa);ka.appendChild(kb);
+  }else ka.appendChild(el('p',c.codigoAberto?'⚠️ Para o link aberto funcionar, o "Endereço do Portal do Aluno" em Configurações precisa ser o link do GitHub (portal.html).':'Este convite foi criado antes do link aberto existir. Crie um convite novo para ter o link.','m'));
+  var ad=el('div',undefined,'c');ad.appendChild(el('b','➕ Adicionar convidado que não é aluno (para mandar o convite só para ele)'));
+  var an=el('input');an.placeholder='Nome completo';an.maxLength=100;var az=el('input');az.placeholder='WhatsApp com DDD';az.type='tel';az.maxLength=20;
+  junta(ad,an,az,botao('Adicionar à lista',function(){var b=this;b.disabled=true;servidor('adicionarConvidado',[token,c.id,an.value,az.value],function(){aviso('Adicionado');atualizar(desenhar)},function(){b.disabled=false})}));
+  var cl=el('textarea');cl.rows=4;cl.style.cssText='width:100%';cl.placeholder='Maria Silva, 32 99999-0000\nJoão Souza, 32 98888-7777';
+  ad.appendChild(el('p','Ou cole vários de uma vez (um por linha: nome, WhatsApp):','m'));ad.appendChild(cl);
+  ad.appendChild(botao('Adicionar a lista colada',function(){var b=this;b.disabled=true;servidor('adicionarVarios',[token,c.id,cl.value],function(n){aviso(n+' adicionados');atualizar(desenhar)},function(){b.disabled=false})}));
+  t.appendChild(ka);t.appendChild(ad);
+  var vis=rs.filter(function(r){return convFiltro==='Todos'||(convFiltro==='Sem resposta'?!r.resposta:r.resposta===convFiltro)});
+  if(!vis.length)t.appendChild(el('p','Ninguém neste filtro.','m'));
+  vis.forEach(function(r){
+    var k=junta(el('div',undefined,'c'),junta(el('b',r.nome+' '),selo(r.resposta||'Sem resposta',r.resposta==='Vou'?'verde':r.resposta==='Não vou'?'verm':r.resposta==='Talvez'?'amar':'cinza')));
+    if(r.origem&&r.origem!=='')k.appendChild(el('small',(r.origem==='Link aberto'?'Respondeu pelo link aberto':r.origem)+(r.numero?' · WhatsApp '+r.numero:'')));
+    if(r.obsResp)k.appendChild(el('small','Recado: '+r.obsResp));
+    if(r.enviadoEm)k.appendChild(el('small','Convite enviado em '+quando(r.enviadoEm)+(r.lembreteEm?' · lembrete em '+quando(r.lembreteEm):'')));
+    var a=el('div',undefined,'a'),lembrar=!!r.enviadoEm&&!r.resposta,modelo=lembrar?MSG_LEMBRETE:(c.mensagem||MSG_CONVITE);
+    var n2=digitosZap(r.numero);
+    if(n2&&c.status!=='Encerrado'){var w=el('a','💬 '+(lembrar?'Lembrar':(r.enviadoEm?'Reenviar':'Enviar convite')),'b w');w.href='https://wa.me/'+n2+'?text='+encodeURIComponent(convTexto(modelo,c,r));w.target='_blank';w.rel='noopener';
+      w.onclick=function(){var env=!r.enviadoEm;r[lembrar?'lembreteEm':'enviadoEm']=new Date().toISOString();servidor('marcarConviteEnviado',[token,r.id,lembrar]);w.textContent='✓ aberto no WhatsApp'};a.appendChild(w)}
+    else if(!n2)a.appendChild(el('small','⚠️ Sem WhatsApp na ficha'));
+    [['Vou','✅'],['Não vou','❌'],['Talvez','🤔']].forEach(function(o){var b=botao(o[1],function(){var bt=this;bt.disabled=true;servidor('respostaManual',[token,r.id,r.resposta===o[0]?'':o[0]],function(){atualizar(desenhar)},function(){bt.disabled=false})},r.resposta===o[0]?'k':'');b.title='Marcar '+o[0]+' na mão';a.appendChild(b)});
+    k.appendChild(a);t.appendChild(k)});
+  t.appendChild(el('small','Os botões ✅ ❌ 🤔 servem para marcar na mão quem respondeu por mensagem ou pessoalmente. Toque de novo no mesmo botão para limpar.','m'));
+}
+function digitosZap(v){return numeroZap(v)}
+function convNovoForm(){
+  var t=$('tela');titulo('Novo convite','Preencha os dados, escolha quem vai receber e crie. Depois você manda um por um, com o nome de cada pessoa.');
+  var f=el('div',undefined,'c');
+  var campo=function(rot,el2){var l=el('label',rot);l.appendChild(el2);f.appendChild(l);return el2};
+  var tp=el('select');['Evento','Aula','Treino','Jogo','Reunião'].forEach(function(o){var x=el('option',o);x.value=o;tp.appendChild(x)});campo('Tipo',tp);
+  var ti=el('input');ti.placeholder='Ex.: Amistoso contra o time X';ti.maxLength=100;campo('Título *',ti);
+  var da=el('input');da.type='date';da.value=hoje();campo('Data *',da);
+  var ho=el('input');ho.type='time';campo('Hora',ho);
+  var lo=el('input');lo.placeholder='Ex.: Ginásio municipal';lo.maxLength=120;campo('Local',lo);
+  var ms=el('textarea');ms.rows=8;ms.value=MSG_CONVITE;ms.style.cssText='width:100%';campo('Mensagem (pode mudar; {nome} vira o primeiro nome de cada um e {link} o link de resposta)',ms);
+  var cv=el('textarea');cv.rows=5;cv.style.cssText='width:100%';cv.placeholder='Maria Silva, 32 99999-0000\nJoão Souza, 32 98888-7777';
+  f.appendChild(el('h3','Pessoas que ainda não são alunas (ex.: selecionados)'));f.appendChild(el('small','Cole uma pessoa por linha: nome, vírgula, WhatsApp. Cada uma ganha um botão para você enviar a mensagem com o link dela.','m'));f.appendChild(cv);
+  f.appendChild(el('h3','Alunos e professores que vão receber'));
+  f.appendChild(el('small','Se o convite for só para quem não é aluno, não marque ninguém aqui.','m'));
+  var base=dados.Pessoas.filter(function(p){return ehAtivoAluno(p)||(p.tipo==='Professor'&&p.situacao==='Ativo')}).sort(function(a,b){return a.nome.localeCompare(b.nome)});
+  var sel={},ano=hoje().slice(0,4),cats={};
+  base.forEach(function(p){if(p.tipo==='Professor')return;(categoriasDoAno(p,ano)||[]).forEach(function(k){(cats[k]=cats[k]||[]).push(p.id)})});
+  var cont=el('b','0 selecionados'),lst=el('div'),bu=el('input');bu.placeholder='Buscar pelo nome...';
+  var atualiza=function(){cont.textContent=Object.keys(sel).length+' selecionados'};
+  var desenhaLista=function(){lst.replaceChildren();var q=semAc(bu.value);
+    base.filter(function(p){return !q||semAc(p.nome).indexOf(q)>=0}).slice(0,200).forEach(function(p){
+      var l=el('label'),ck=el('input');ck.type='checkbox';ck.style.cssText='display:inline-block;width:auto;margin-right:8px';ck.checked=!!sel[p.id];
+      var tem=!!numeroZap(zapPessoa(p));ck.onchange=function(){if(ck.checked)sel[p.id]=1;else delete sel[p.id];atualiza()};
+      l.appendChild(ck);l.appendChild(document.createTextNode(p.nome+' · '+(p.tipo==='Professor'?'Professor(a)':categoriaAluno(p))+(tem?'':' ⚠️ sem WhatsApp')));lst.appendChild(l)})};
+  var marc=function(ids){ids.forEach(function(id){sel[id]=1});atualiza();desenhaLista()};
+  var sc=el('select');var o0=el('option','Escolha uma turma para marcar inteira');o0.value='';sc.appendChild(o0);
+  Object.keys(cats).sort(function(a,b){return a.localeCompare(b,'pt',{numeric:true})}).forEach(function(k){var o=el('option',k+' ('+cats[k].length+')');o.value=k;sc.appendChild(o)});
+  var ba=el('div',undefined,'a');
+  ba.appendChild(botao('Marcar a turma escolhida',function(){if(sc.value)marc(cats[sc.value])}));
+  ba.appendChild(botao('Marcar todos os alunos',function(){marc(base.filter(function(p){return p.tipo!=='Professor'}).map(function(p){return p.id}))}));
+  ba.appendChild(botao('Marcar professores',function(){marc(base.filter(function(p){return p.tipo==='Professor'}).map(function(p){return p.id}))}));
+  ba.appendChild(botao('Limpar',function(){sel={};atualiza();desenhaLista()}));
+  junta(f,sc,ba,bu,cont,lst);bu.oninput=desenhaLista;desenhaLista();
+  var ok=botao('Criar convite',function(){
+    var ids=Object.keys(sel);if(!ti.value.trim()){aviso('Escreva o título.');return}if(!ids.length&&!cv.value.trim()&&!confirm('Você não marcou ninguém nem colou nomes. O convite será criado só com o LINK ABERTO. Continuar?'))return
+    ok.disabled=true;servidor('criarConvite',[token,{titulo:ti.value,tipo:tp.value,data:da.value,hora:ho.value,local:lo.value,mensagem:ms.value,convidados:cv.value},ids],function(r){convNovo=false;convAberto=r.id;convFiltro='Todos';aviso(r.pessoas?'Convite criado para '+r.pessoas+' pessoas':'Convite criado. Use o link aberto.');atualizar(desenhar)},function(){ok.disabled=false})},'p');
+  junta(f,ok,botao('Cancelar',function(){convNovo=false;desenhar()}));t.appendChild(f);
+}
 TELAS.geral=function(){
   titulo('Visão Geral',new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
   var t=$('tela');t.appendChild(junta(el('div',undefined,'a'),posso('presenca')?botao('📷 Ler QR Code',aoVivo,'k'):null,posso('fichas')?botao('+ Nova ficha',function(){ficha({})},'p'):null));
@@ -1919,7 +2032,7 @@ function conta(u){
     servidor('salvarUsuario',[token,v],function(){aviso('Salvo');editando=false;atualizar(desenhar)},falha)});
   a.parentNode.insertBefore(q,a);
 }
-var posso=function(a){if(eu.perfil==='professor')return ['meuprof','pturma','pchamada','pfin','pnotas','prank','pbol','fotosaulas','prel'].indexOf(a)>=0;if(a==='categorias'||a==='exalunos')a='fichas';if(a==='experimental')a='fichas';if(a==='boletos'||a==='docsong'||a==='despesas')a='financeiro';if(a==='relprof')a='professores';if(a==='funcionarios')a='financeiro';if(a==='contrato'||a==='reenvio'||a==='inscricoes')a='fichas';if(a==='recibos')return dados.acessos.indexOf('financeiro')>=0||dados.acessos.indexOf('cobranca')>=0;if(a==='impalunos'||a==='impficha')a='fichas';if(HUBS[a])return HUBS[a].subs.some(function(x){return posso(x[0])});if(a==='justificativas'||a==='listas'||a==='fotosaulas')a='presenca';return a==='geral'||a==='config'||dados.acessos.indexOf(a)>=0};
+var posso=function(a){if(eu.perfil==='professor')return ['meuprof','pturma','pchamada','pfin','pnotas','prank','pbol','fotosaulas','prel'].indexOf(a)>=0;if(a==='categorias'||a==='exalunos')a='fichas';if(a==='experimental')a='fichas';if(a==='boletos'||a==='docsong'||a==='despesas')a='financeiro';if(a==='relprof')a='professores';if(a==='funcionarios')a='financeiro';if(a==='contrato'||a==='reenvio'||a==='inscricoes')a='fichas';if(a==='recibos')return dados.acessos.indexOf('financeiro')>=0||dados.acessos.indexOf('cobranca')>=0;if(a==='impalunos'||a==='impficha')a='fichas';if(HUBS[a])return HUBS[a].subs.some(function(x){return posso(x[0])});if(a==='justificativas'||a==='listas'||a==='fotosaulas'||a==='convites')a='presenca';return a==='geral'||a==='config'||dados.acessos.indexOf(a)>=0};
 function meuNome(){formulario('Trocar meu nome',[['Nome',[['nome','Como seu nome deve aparecer (ex.: Katia)']]]],{nome:eu.nome},function(v,falha){servidor('trocarMeuNome',[token,v.nome],function(){sair();aviso('Nome trocado. Entre novamente.')},falha)})}
 function minhaSenha(){formulario('Trocar minha senha',[['Senha',[['atual','Senha atual','password'],['nova','Nova senha (8 ou mais)','password']]]],{},function(v,falha){servidor('trocarSenha',[token,v.atual,v.nova],function(){sair();aviso('Senha trocada. Entre novamente.')},falha)})}
 
@@ -2903,12 +3016,12 @@ TELAS.divulgacao=function(){
 };
 
 // ---------- Navegação ----------
-var NAV_ORDEM=['geral','fichas','inscricoes','reenvio','presfotos','cobranca','fin','imprimir','profunc','docbol','uniformes','experimental','agenda','categorias','exalunos','divulgacao','config'];
+var NAV_ORDEM=['geral','fichas','inscricoes','convites','reenvio','presfotos','cobranca','fin','imprimir','profunc','docbol','uniformes','experimental','agenda','categorias','exalunos','divulgacao','config'];
 function navLista(){
   if(eu.perfil==='professor')return MENU;
   return NAV_ORDEM.map(function(id){return HUBS[id]?[id,HUBS[id].ic,HUBS[id].nome,HUBS[id].curto]:MENU.filter(function(m){return m[0]===id})[0]}).filter(Boolean);
 }
-var MENU=[['geral','📊','Visão Geral','Geral'],['meuprof','🧑‍🏫','Minha área','Minha área'],['prel','📝','Meus relatórios','Relatórios'],['pchamada','📋','Fazer chamada','Chamada'],['pturma','✅','Presença da turma','Presença'],['pfin','💰','Atrasos e valor a receber','Atrasos'],['pnotas','📝','Notas dos alunos','Notas'],['prank','🏆','Desempenho','Ranking'],['pbol','🎓','Boletim escolar','Boletim'],['experimental','🧪','Aulas experimentais','Experim.'],['uniformes','👕','Uniformes','Uniformes'],['fotosaulas','📸','Fotos das aulas','Fotos'],['fichas','👥','Alunos & Fichas','Fichas'],['presenca','✅','Presença & QR','Presença'],['listas','🖨️','Listas de presença (imprimir)','Listas'],['contrato','📝','Contrato time de competição','Contrato'],['reenvio','📨','Reenviar saudação (2026)','Reenviar'],['inscricoes','📝','Inscrições 2027 (online)','Inscrições'],['recibos','🧾','Recibos (imprimir)','Recibos'],['cobranca','🔔','Cobrança (sem valores)','Cobrança'],['docs','📄','Documentos','Docs'],['financeiro','💰','Financeiro','Financeiro'],['justificativas','📎','Justificativas de falta','Justif.'],['despesas','💸','Despesas extras da ONG','Despesas'],['funcionarios','👷','Funcionários (adiantamentos e pagamentos)','Funcionários'],['boletos','💳','Boletos a pagar','Boletos'],['docsong','🏛️','Documentação da ONG','Docs ONG'],['categorias','🏷️','Categorias por idade','Categorias'],['exalunos','👋','Ex-alunos','Ex-alunos'],['boletim','🎓','Boletim escolar','Boletim'],['agenda','📅','Agenda e horários','Agenda'],['divulgacao','📣','Divulgação','Divulgar'],['professores','🧑‍🏫','Professores','Prof.'],['relprof','📝','Relatórios dos professores','Relat. prof.'],['config','⚙️','Configurações','Ajustes']];
+var MENU=[['geral','📊','Visão Geral','Geral'],['meuprof','🧑‍🏫','Minha área','Minha área'],['prel','📝','Meus relatórios','Relatórios'],['pchamada','📋','Fazer chamada','Chamada'],['pturma','✅','Presença da turma','Presença'],['pfin','💰','Atrasos e valor a receber','Atrasos'],['pnotas','📝','Notas dos alunos','Notas'],['prank','🏆','Desempenho','Ranking'],['pbol','🎓','Boletim escolar','Boletim'],['experimental','🧪','Aulas experimentais','Experim.'],['uniformes','👕','Uniformes','Uniformes'],['fotosaulas','📸','Fotos das aulas','Fotos'],['fichas','👥','Alunos & Fichas','Fichas'],['presenca','✅','Presença & QR','Presença'],['listas','🖨️','Listas de presença (imprimir)','Listas'],['contrato','📝','Contrato time de competição','Contrato'],['reenvio','📨','Reenviar saudação (2026)','Reenviar'],['inscricoes','📝','Inscrições 2027 (online)','Inscrições'],['convites','📣','Convites e confirmações','Convites'],['recibos','🧾','Recibos (imprimir)','Recibos'],['cobranca','🔔','Cobrança (sem valores)','Cobrança'],['docs','📄','Documentos','Docs'],['financeiro','💰','Financeiro','Financeiro'],['justificativas','📎','Justificativas de falta','Justif.'],['despesas','💸','Despesas extras da ONG','Despesas'],['funcionarios','👷','Funcionários (adiantamentos e pagamentos)','Funcionários'],['boletos','💳','Boletos a pagar','Boletos'],['docsong','🏛️','Documentação da ONG','Docs ONG'],['categorias','🏷️','Categorias por idade','Categorias'],['exalunos','👋','Ex-alunos','Ex-alunos'],['boletim','🎓','Boletim escolar','Boletim'],['agenda','📅','Agenda e horários','Agenda'],['divulgacao','📣','Divulgação','Divulgar'],['professores','🧑‍🏫','Professores','Prof.'],['relprof','📝','Relatórios dos professores','Relat. prof.'],['config','⚙️','Configurações','Ajustes']];
 var HUBS={
   presfotos:{ic:'📸',nome:'Presença e fotos',curto:'Presença',subs:[['presenca','Presença & QR'],['justificativas','Justificativas de falta'],['fotosaulas','Fotos das aulas']]},
   imprimir:{ic:'🖨️',nome:'Imprimir',curto:'Imprimir',subs:[['listas','Listas de presença'],['impalunos','Lista de alunos'],['impficha','Ficha em branco'],['contrato','Contrato'],['recibos','Recibos']]},
@@ -2966,7 +3079,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='64 (21/12/2026)';
+var VERSAO_TELA='67 (28/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
