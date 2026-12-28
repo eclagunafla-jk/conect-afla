@@ -781,9 +781,9 @@ TELAS.inscricoes=function(){
 
 // ---------- Convites e confirmação de presença (eventos, aulas, reuniões) ----------
 var convAberto='',convNovo=false,convFiltro='Todos';
-var MSG_CONVITE='Olá, {nome}! 👋 Aqui é do {instituicao}.\n\n📌 {titulo}\n📅 {data} às {hora}\n📍 {local}\n\nVocê confirma presença? Responda em 1 toque:\n{link}';
-var MSG_ABERTO='Olá! Aqui é do {instituicao}. 🏐\n\n📌 {titulo}\n📅 {data} às {hora}\n📍 {local}\n\nConfirme se você vem (leva 1 minuto):\n{link}';
-var MSG_LEMBRETE='Olá, {nome}! Ainda não recebemos sua confirmação para "{titulo}" ({data} às {hora}). Pode responder em 1 toque?\n{link}';
+var MSG_CONVITE='Olá, {nome}! 👋 Aqui é do {instituicao}.\n\n📌 {titulo}\n\nEscreva aqui o seu texto, com data, hora e local.\n\nVocê confirma presença? Responda em 1 toque:\n{link}';
+var MSG_ABERTO='Olá! Aqui é do {instituicao}. 🏐\n\n📌 {titulo}\n\nConfirme se você vem (leva 1 minuto):\n{link}';
+var MSG_LEMBRETE='Olá, {nome}! Ainda não recebemos sua confirmação para "{titulo}". Pode responder em 1 toque?\n{link}';
 function convLink(r){var l=linkPortal();if(!l||/script\.google\.com/.test(l))return '';return l.split('#')[0].split('?')[0]+'?c='+r.codigo}
 function convTexto(modelo,c,r){
   var l=convLink(r),t=String(modelo||'').replace(/\{nome\}/g,String(r.nome||'').split(' ')[0]).replace(/\{titulo\}/g,c.titulo).replace(/\{data\}/g,c.data?br(c.data):'').replace(/\{hora\}/g,c.hora||'').replace(/\{local\}/g,c.local||'').replace(/\{instituicao\}/g,inst());
@@ -795,7 +795,7 @@ function convContagem(c){
   rs.forEach(function(r){n[r.resposta||'']++});return {total:rs.length,vou:n['Vou'],nao:n['Não vou'],talvez:n['Talvez'],sem:n['']};
 }
 TELAS.convites=function(){
-  var t=$('tela'),lista=(dados.Convites||[]).slice().sort(function(a,b){return String(b.data).localeCompare(String(a.data))});
+  var t=$('tela'),lista=(dados.Convites||[]).slice().sort(function(a,b){return String(b.data||b.criadoEm).localeCompare(String(a.data||a.criadoEm))});
   if(convNovo){convNovoForm();return}
   var c=convAberto?lista.filter(function(x){return x.id===convAberto})[0]:null;
   if(c){convDetalhe(c);return}
@@ -804,14 +804,15 @@ TELAS.convites=function(){
   if(!convLink({codigo:'x'}))t.appendChild(junta(el('div',undefined,'c'),el('p','⚠️ Para o link de resposta funcionar, o "Endereço do Portal do Aluno" em Configurações precisa ser o link do GitHub (o que termina em portal.html). Sem isso, a mensagem pede para a pessoa responder SIM ou NÃO e você marca a resposta na mão.','m')));
   if(!lista.length)t.appendChild(el('p','Nenhum convite ainda. Toque em "Novo convite".','m'));
   lista.forEach(function(x){var n=convContagem(x);
-    var k=junta(el('div',undefined,'c'),junta(el('h2',x.titulo+' '),selo(x.status==='Encerrado'?'Encerrado':'Aberto',x.status==='Encerrado'?'cinza':'verde')),el('div',(x.tipo||'Evento')+' · '+(x.data?br(x.data):'')+(x.hora?' às '+x.hora:'')+(x.local?' · '+x.local:'')),
+    var k=junta(el('div',undefined,'c'),junta(el('h2',x.titulo+' '),selo(x.status==='Encerrado'?'Encerrado':'Aberto',x.status==='Encerrado'?'cinza':'verde')),el('div',convQuando(x)),
       el('div','✅ '+n.vou+' vão · ❌ '+n.nao+' não vão · 🤔 '+n.talvez+' talvez · ⏳ '+n.sem+' sem resposta (de '+n.total+')'));
     k.appendChild(botao('Abrir',function(){convAberto=x.id;convFiltro='Todos';desenhar()}));t.appendChild(k)});
 };
+function convQuando(c){return [c.tipo||'Convite',c.data?br(c.data)+(c.hora?' às '+c.hora:''):'',c.local||''].filter(function(x){return x}).join(' · ')}
 function convDetalhe(c){
   var t=$('tela'),rs=(dados.ConvitesResp||[]).filter(function(r){return r.convite===c.id}).sort(function(a,b){return a.nome.localeCompare(b.nome)}),n=convContagem(c);
   t.appendChild(botao('← Voltar aos convites',function(){convAberto='';desenhar()}));
-  t.appendChild(junta(el('div',undefined,'c'),junta(el('h2',c.titulo+' '),selo(c.status==='Encerrado'?'Encerrado':'Aberto',c.status==='Encerrado'?'cinza':'verde')),el('div',(c.tipo||'Evento')+' · '+(c.data?br(c.data):'')+(c.hora?' às '+c.hora:'')+(c.local?' · '+c.local:''))));
+  t.appendChild(junta(el('div',undefined,'c'),junta(el('h2',c.titulo+' '),selo(c.status==='Encerrado'?'Encerrado':'Aberto',c.status==='Encerrado'?'cinza':'verde')),el('div',convQuando(c))));
   quadros([['✅ Vão',n.vou,'',function(){convFiltro='Vou';desenhar()}],['❌ Não vão',n.nao,'',function(){convFiltro='Não vou';desenhar()}],['🤔 Talvez',n.talvez,'',function(){convFiltro='Talvez';desenhar()}],['⏳ Sem resposta',n.sem,'cobrar',function(){convFiltro='Sem resposta';desenhar()}]]);
   var fb=el('div',undefined,'a');['Todos','Vou','Não vou','Talvez','Sem resposta'].forEach(function(o){fb.appendChild(botao(o,function(){convFiltro=o;desenhar()},convFiltro===o?'k':''))});t.appendChild(fb);
   var ac=el('div',undefined,'a');
@@ -857,35 +858,36 @@ function convNovoForm(){
   var t=$('tela');titulo('Novo convite','Preencha os dados, escolha quem vai receber e crie. Depois você manda um por um, com o nome de cada pessoa.');
   var f=el('div',undefined,'c');
   var campo=function(rot,el2){var l=el('label',rot);l.appendChild(el2);f.appendChild(l);return el2};
-  var tp=el('select');['Evento','Aula','Treino','Jogo','Reunião'].forEach(function(o){var x=el('option',o);x.value=o;tp.appendChild(x)});campo('Tipo',tp);
-  var ti=el('input');ti.placeholder='Ex.: Amistoso contra o time X';ti.maxLength=100;campo('Título *',ti);
-  var da=el('input');da.type='date';da.value=hoje();campo('Data *',da);
-  var ho=el('input');ho.type='time';campo('Hora',ho);
-  var lo=el('input');lo.placeholder='Ex.: Ginásio municipal';lo.maxLength=120;campo('Local',lo);
-  var ms=el('textarea');ms.rows=8;ms.value=MSG_CONVITE;ms.style.cssText='width:100%';campo('Mensagem (pode mudar; {nome} vira o primeiro nome de cada um e {link} o link de resposta)',ms);
+  var tp=el('input');tp.setAttribute('list','tiposConv');tp.placeholder='Escreva o que quiser. Ex.: Seletiva, Reunião, Jogo...';tp.maxLength=40;campo('Tipo (livre)',tp);
+  var dl=el('datalist');dl.id='tiposConv';['Evento','Aula','Treino','Jogo','Reunião','Seletiva','Comunicado'].forEach(function(o){var x=el('option');x.value=o;dl.appendChild(x)});f.appendChild(dl);
+  var ti=el('input');ti.placeholder='Escreva o título que quiser';ti.maxLength=100;campo('Título (livre) *',ti);
+  var da={value:''},ho={value:''},lo={value:''};
+  var ms=el('textarea');ms.rows=14;ms.maxLength=6000;ms.value=MSG_CONVITE;ms.style.cssText='width:100%';campo('Mensagem (até 6.000 caracteres). Coloque data, hora e local aqui no texto. {nome} vira o primeiro nome de cada um e {link} o link com os botões Vou / Não vou',ms);
   var cv=el('textarea');cv.rows=5;cv.style.cssText='width:100%';cv.placeholder='Maria Silva, 32 99999-0000\nJoão Souza, 32 98888-7777';
   f.appendChild(el('h3','Pessoas que ainda não são alunas (ex.: selecionados)'));f.appendChild(el('small','Cole uma pessoa por linha: nome, vírgula, WhatsApp. Cada uma ganha um botão para você enviar a mensagem com o link dela.','m'));f.appendChild(cv);
   f.appendChild(el('h3','Alunos e professores que vão receber'));
   f.appendChild(el('small','Se o convite for só para quem não é aluno, não marque ninguém aqui.','m'));
   var base=dados.Pessoas.filter(function(p){return ehAtivoAluno(p)||(p.tipo==='Professor'&&p.situacao==='Ativo')}).sort(function(a,b){return a.nome.localeCompare(b.nome)});
-  var sel={},ano=hoje().slice(0,4),cats={};
-  base.forEach(function(p){if(p.tipo==='Professor')return;(categoriasDoAno(p,ano)||[]).forEach(function(k){(cats[k]=cats[k]||[]).push(p.id)})});
+  var sel={},ano='2027',cats={};
+  var sa=el('select');['2027','2026'].forEach(function(y){var o=el('option','Turmas de '+y);o.value=y;sa.appendChild(o)});
+  var montaCats=function(){cats={};base.forEach(function(p){if(p.tipo==='Professor')return;(categoriasDoAno(p,ano)||[]).forEach(function(k){(cats[k]=cats[k]||[]).push(p.id)})})};montaCats();
   var cont=el('b','0 selecionados'),lst=el('div'),bu=el('input');bu.placeholder='Buscar pelo nome...';
   var atualiza=function(){cont.textContent=Object.keys(sel).length+' selecionados'};
   var desenhaLista=function(){lst.replaceChildren();var q=semAc(bu.value);
-    base.filter(function(p){return !q||semAc(p.nome).indexOf(q)>=0}).slice(0,200).forEach(function(p){
+    base.filter(function(p){return (p.tipo==='Professor'||fichaDoAno(p,ano))&&(!q||semAc(p.nome).indexOf(q)>=0)}).slice(0,200).forEach(function(p){
       var l=el('label'),ck=el('input');ck.type='checkbox';ck.style.cssText='display:inline-block;width:auto;margin-right:8px';ck.checked=!!sel[p.id];
       var tem=!!numeroZap(zapPessoa(p));ck.onchange=function(){if(ck.checked)sel[p.id]=1;else delete sel[p.id];atualiza()};
-      l.appendChild(ck);l.appendChild(document.createTextNode(p.nome+' · '+(p.tipo==='Professor'?'Professor(a)':categoriaAluno(p))+(tem?'':' ⚠️ sem WhatsApp')));lst.appendChild(l)})};
+      l.appendChild(ck);l.appendChild(document.createTextNode(p.nome+' · '+(p.tipo==='Professor'?'Professor(a)':categoriaAluno(p,ano))+(tem?'':' ⚠️ sem WhatsApp')));lst.appendChild(l)})};
   var marc=function(ids){ids.forEach(function(id){sel[id]=1});atualiza();desenhaLista()};
-  var sc=el('select');var o0=el('option','Escolha uma turma para marcar inteira');o0.value='';sc.appendChild(o0);
-  Object.keys(cats).sort(function(a,b){return a.localeCompare(b,'pt',{numeric:true})}).forEach(function(k){var o=el('option',k+' ('+cats[k].length+')');o.value=k;sc.appendChild(o)});
+  var sc=el('select');
+  var enche=function(){sc.replaceChildren();var o0=el('option','Escolha uma turma de '+ano+' para marcar inteira');o0.value='';sc.appendChild(o0);Object.keys(cats).sort(function(a,b){return a.localeCompare(b,'pt',{numeric:true})}).forEach(function(k){var o=el('option',k+' ('+cats[k].length+')');o.value=k;sc.appendChild(o)})};enche();
+  sa.onchange=function(){ano=sa.value;montaCats();enche();desenhaLista()};
   var ba=el('div',undefined,'a');
   ba.appendChild(botao('Marcar a turma escolhida',function(){if(sc.value)marc(cats[sc.value])}));
-  ba.appendChild(botao('Marcar todos os alunos',function(){marc(base.filter(function(p){return p.tipo!=='Professor'}).map(function(p){return p.id}))}));
+  ba.appendChild(botao('Marcar todos os alunos do ano',function(){marc(base.filter(function(p){return p.tipo!=='Professor'&&fichaDoAno(p,ano)}).map(function(p){return p.id}))}));
   ba.appendChild(botao('Marcar professores',function(){marc(base.filter(function(p){return p.tipo==='Professor'}).map(function(p){return p.id}))}));
   ba.appendChild(botao('Limpar',function(){sel={};atualiza();desenhaLista()}));
-  junta(f,sc,ba,bu,cont,lst);bu.oninput=desenhaLista;desenhaLista();
+  junta(f,sa,sc,ba,bu,cont,lst);bu.oninput=desenhaLista;desenhaLista();
   var ok=botao('Criar convite',function(){
     var ids=Object.keys(sel);if(!ti.value.trim()){aviso('Escreva o título.');return}if(!ids.length&&!cv.value.trim()&&!confirm('Você não marcou ninguém nem colou nomes. O convite será criado só com o LINK ABERTO. Continuar?'))return
     ok.disabled=true;servidor('criarConvite',[token,{titulo:ti.value,tipo:tp.value,data:da.value,hora:ho.value,local:lo.value,mensagem:ms.value,convidados:cv.value},ids],function(r){convNovo=false;convAberto=r.id;convFiltro='Todos';aviso(r.pessoas?'Convite criado para '+r.pessoas+' pessoas':'Convite criado. Use o link aberto.');atualizar(desenhar)},function(){ok.disabled=false})},'p');
@@ -3079,7 +3081,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='67 (28/12/2026)';
+var VERSAO_TELA='69 (28/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});

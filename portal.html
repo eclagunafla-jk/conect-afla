@@ -400,7 +400,7 @@ function telaConvite(codigo){
   $('tela').replaceChildren(el('p','Carregando...'));
   var QUANDO=function(c){var dt=String(c.data||'').split('-');return (dt.length===3?dt[2]+'/'+dt[1]+'/'+dt[0]:'')+(c.hora?' às '+c.hora:'')};
   function mostra(c,msg){
-    var k=junta(el('div',undefined,'c'),el('h2',(c.tipo==='Aula'?'🏐 ':'📣 ')+c.titulo),el('p','Olá, '+primeiro(c.nome)+'!'),el('p','📅 '+QUANDO(c)),c.local?el('p','📍 '+c.local):el('span'));
+    var k=junta(el('div',undefined,'c'),el('h2',(c.tipo==='Aula'?'🏐 ':'📣 ')+c.titulo),el('p','Olá, '+primeiro(c.nome)+'!'),(QUANDO(c)?(QUANDO(c)?el('p','📅 '+QUANDO(c)):el('span')):el('span')),c.local?el('p','📍 '+c.local):el('span'));
     k.appendChild(msgConvite(c));
     if(msg)k.appendChild(junta(el('p','✅ '+msg)));
     if(c.encerrado){k.appendChild(el('p','Este convite já foi encerrado. Fale com a secretaria.','m'));$('tela').replaceChildren(k);return}
@@ -420,7 +420,7 @@ function telaConviteAberto(codigo){
   $('tela').replaceChildren(el('p','Carregando...'));
   var QUANDO=function(c){var dt=String(c.data||'').split('-');return (dt.length===3?dt[2]+'/'+dt[1]+'/'+dt[0]:'')+(c.hora?' às '+c.hora:'')};
   function formulario(c){
-    var k=junta(el('div',undefined,'c'),el('h2',(c.tipo==='Aula'?'🏐 ':'📣 ')+c.titulo),el('p','📅 '+QUANDO(c)),c.local?el('p','📍 '+c.local):el('span'));
+    var k=junta(el('div',undefined,'c'),el('h2',(c.tipo==='Aula'?'🏐 ':'📣 ')+c.titulo),(QUANDO(c)?(QUANDO(c)?el('p','📅 '+QUANDO(c)):el('span')):el('span')),c.local?el('p','📍 '+c.local):el('span'));
     if(c.encerrado){k.appendChild(el('p','Este convite já foi encerrado. Fale com a secretaria.','m'));$('tela').replaceChildren(k);return}
     k.appendChild(msgConvite(c));
     k.appendChild(el('p','Informe seus dados e diga se você vai comparecer.','m'));
@@ -433,7 +433,7 @@ function telaConviteAberto(codigo){
         if(nome.length<3){aviso('Escreva seu nome completo.');return}if(zap.length<10){aviso('Informe seu WhatsApp com DDD.');return}
         var bs=ba.querySelectorAll('button');bs.forEach(function(x){x.disabled=true});
         servidor('responderConviteAberto',[codigo,{nome:nome,whatsapp:zap,resposta:o[0],obs:f.elements.obs.value,site:f.elements.site.value}],function(r){
-          var ok=junta(el('div',undefined,'c'),el('h2','✅ Resposta enviada!'),el('p',r.nome.split(' ')[0]+', anotamos: '+r.resposta+'.'),el('p','📌 '+c.titulo),el('p','📅 '+QUANDO(c)),c.local?el('p','📍 '+c.local):el('span'),el('small','Se precisar mudar, abra este mesmo link e responda de novo com o mesmo WhatsApp.','m'));
+          var ok=junta(el('div',undefined,'c'),el('h2','✅ Resposta enviada!'),el('p',r.nome.split(' ')[0]+', anotamos: '+r.resposta+'.'),el('p','📌 '+c.titulo),(QUANDO(c)?(QUANDO(c)?el('p','📅 '+QUANDO(c)):el('span')):el('span')),c.local?el('p','📍 '+c.local):el('span'),el('small','Se precisar mudar, abra este mesmo link e responda de novo com o mesmo WhatsApp.','m'));
           $('tela').replaceChildren(ok);window.scrollTo(0,0)},function(){bs.forEach(function(x){x.disabled=false})})};
       ba.appendChild(b)});
     junta(f,n1,n2,n3,hp,ba);k.appendChild(f);f.onsubmit=function(ev){ev.preventDefault()};$('tela').replaceChildren(k);window.scrollTo(0,0)}
