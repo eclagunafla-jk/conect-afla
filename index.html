@@ -785,6 +785,9 @@ var MSG_CONVITE='Olá, {nome}! 👋 Aqui é do {instituicao}.\n\n📌 {titulo}\n
 var MSG_ABERTO='Olá! Aqui é do {instituicao}. 🏐\n\n📌 {titulo}\n\nConfirme se você vem (leva 1 minuto):\n{link}';
 var MSG_LEMBRETE='Olá, {nome}! Ainda não recebemos sua confirmação para "{titulo}". Pode responder em 1 toque?\n{link}';
 function convLink(r){var l=linkPortal();if(!l||/script\.google\.com/.test(l))return '';return l.split('#')[0].split('?')[0]+'?c='+r.codigo}
+// O WhatsApp corta textos longos que vão dentro do link. Acima deste tamanho, o app copia o texto e abre só a conversa.
+var LIMITE_ZAP=1200;
+function copiaTexto(t){try{navigator.clipboard.writeText(t).then(function(){aviso('Mensagem COPIADA. No WhatsApp, toque no campo de mensagem e em Colar.')},function(){aviso('Não consegui copiar. Use o botão Copiar mensagem.')})}catch(e){aviso('Não consegui copiar.')}}
 function convTexto(modelo,c,r){
   var l=convLink(r),t=String(modelo||'').replace(/\{nome\}/g,String(r.nome||'').split(' ')[0]).replace(/\{titulo\}/g,c.titulo).replace(/\{data\}/g,c.data?br(c.data):'').replace(/\{hora\}/g,c.hora||'').replace(/\{local\}/g,c.local||'').replace(/\{instituicao\}/g,inst());
   t=l?t.replace(/\{link\}/g,l):t.replace(/\{link\}/g,'(responda aqui com SIM ou NÃO)');
@@ -828,7 +831,7 @@ function convDetalhe(c){
     ka.appendChild(el('p','Mande este link para os selecionados (no grupo, na lista de transmissão ou um a um). Cada pessoa digita nome e WhatsApp e responde. As respostas aparecem aqui embaixo.','m'));
     ka.appendChild(el('small',la));
     var kb=el('div',undefined,'a');kb.appendChild(botao('Copiar mensagem com o link',function(){try{navigator.clipboard.writeText(ma).then(function(){aviso('Mensagem copiada')})}catch(e){aviso('Copie manualmente.')}},'p'));
-    var wa=el('a','💬 Escolher contato no WhatsApp','b w');wa.href='https://wa.me/?text='+encodeURIComponent(ma);wa.target='_blank';wa.rel='noopener';kb.appendChild(wa);ka.appendChild(kb);
+    if(ma.length>LIMITE_ZAP){kb.appendChild(el('small','Sua mensagem é longa. Toque em Copiar, abra o grupo ou a lista de transmissão no WhatsApp e cole.','m'))}else{var wa=el('a','💬 Escolher contato no WhatsApp','b w');wa.href='https://wa.me/?text='+encodeURIComponent(ma);wa.target='_blank';wa.rel='noopener';kb.appendChild(wa)}ka.appendChild(kb);
   }else ka.appendChild(el('p',c.codigoAberto?'⚠️ Para o link aberto funcionar, o "Endereço do Portal do Aluno" em Configurações precisa ser o link do GitHub (portal.html).':'Este convite foi criado antes do link aberto existir. Crie um convite novo para ter o link.','m'));
   var ad=el('div',undefined,'c');ad.appendChild(el('b','➕ Adicionar convidado que não é aluno (para mandar o convite só para ele)'));
   var an=el('input');an.placeholder='Nome completo';an.maxLength=100;var az=el('input');az.placeholder='WhatsApp com DDD';az.type='tel';az.maxLength=20;
@@ -846,8 +849,8 @@ function convDetalhe(c){
     if(r.enviadoEm)k.appendChild(el('small','Convite enviado em '+quando(r.enviadoEm)+(r.lembreteEm?' · lembrete em '+quando(r.lembreteEm):'')));
     var a=el('div',undefined,'a'),lembrar=!!r.enviadoEm&&!r.resposta,modelo=lembrar?MSG_LEMBRETE:(c.mensagem||MSG_CONVITE);
     var n2=digitosZap(r.numero);
-    if(n2&&c.status!=='Encerrado'){var w=el('a','💬 '+(lembrar?'Lembrar':(r.enviadoEm?'Reenviar':'Enviar convite')),'b w');w.href='https://wa.me/'+n2+'?text='+encodeURIComponent(convTexto(modelo,c,r));w.target='_blank';w.rel='noopener';
-      w.onclick=function(){var env=!r.enviadoEm;r[lembrar?'lembreteEm':'enviadoEm']=new Date().toISOString();servidor('marcarConviteEnviado',[token,r.id,lembrar]);w.textContent='✓ aberto no WhatsApp'};a.appendChild(w)}
+    if(n2&&c.status!=='Encerrado'){var w=el('a','💬 '+(lembrar?'Lembrar':(r.enviadoEm?'Reenviar':'Enviar convite')),'b w');var txt=convTexto(modelo,c,r),longo=txt.length>LIMITE_ZAP;w.href=longo?'https://wa.me/'+n2:'https://wa.me/'+n2+'?text='+encodeURIComponent(txt);w.target='_blank';w.rel='noopener';if(longo)w.textContent='📋 Copiar e abrir conversa';
+      w.onclick=function(){if(longo)copiaTexto(txt);var env=!r.enviadoEm;r[lembrar?'lembreteEm':'enviadoEm']=new Date().toISOString();servidor('marcarConviteEnviado',[token,r.id,lembrar]);w.textContent=longo?'✓ copiado, cole no WhatsApp':'✓ aberto no WhatsApp'};a.appendChild(w)}
     else if(!n2)a.appendChild(el('small','⚠️ Sem WhatsApp na ficha'));
     [['Vou','✅'],['Não vou','❌'],['Talvez','🤔']].forEach(function(o){var b=botao(o[1],function(){var bt=this;bt.disabled=true;servidor('respostaManual',[token,r.id,r.resposta===o[0]?'':o[0]],function(){atualizar(desenhar)},function(){bt.disabled=false})},r.resposta===o[0]?'k':'');b.title='Marcar '+o[0]+' na mão';a.appendChild(b)});
     k.appendChild(a);t.appendChild(k)});
@@ -3081,7 +3084,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='69 (28/12/2026)';
+var VERSAO_TELA='70 (29/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
