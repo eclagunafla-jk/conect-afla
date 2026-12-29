@@ -823,6 +823,13 @@ function convDetalhe(c){
   ac.appendChild(botao(c.status==='Encerrado'?'Reabrir convite':'Encerrar convite',function(){servidor('encerrarConvite',[token,c.id,c.status==='Encerrado'],function(){atualizar(desenhar)})}));
   if(eu.perfil==='admin')ac.appendChild(botao('🗑️ Apagar',function(){var b=this;if(b.textContent!=='Confirmar: apagar convite e respostas'){b.textContent='Confirmar: apagar convite e respostas';b.className+=' p';return}servidor('apagarConvite',[token,c.id],function(){convAberto='';aviso('Convite apagado');atualizar(desenhar)})}));
   t.appendChild(ac);
+  // Editar texto do convite (corrige mensagens já criadas sem refazer a lista).
+  var ed=junta(el('div',undefined,'c'),el('h2','✏️ Editar título e mensagem'));
+  var et=el('input');et.value=c.titulo||'';et.maxLength=100;
+  var em=el('textarea');em.rows=14;em.maxLength=6000;em.value=c.mensagem||MSG_CONVITE;em.style.cssText='width:100%';
+  var cnt=el('small',em.value.length+' / 6000 letras','m');em.oninput=function(){cnt.textContent=em.value.length+' / 6000 letras'};
+  junta(ed,el('label','Título (só para você)'),et,el('label','Mensagem. {nome} = primeiro nome, {link} = botões Vou / Não vou'),em,cnt,botao('Salvar mensagem',function(){var b=this;b.disabled=true;servidor('editarConvite',[token,c.id,{titulo:et.value,tipo:c.tipo,mensagem:em.value}],function(){aviso('Mensagem salva');atualizar(desenhar)},function(){b.disabled=false})},'p'));
+  var det=el('details');det.appendChild(el('summary','✏️ Editar título e mensagem deste convite'));det.appendChild(ed);t.appendChild(det);
   // Link aberto: para quem ainda não é aluno (ex.: selecionados da seletiva).
   var lb=linkPortal(),ka=junta(el('div',undefined,'c'),el('h2','🔗 Link aberto (quem ainda não é aluno)'));
   if(c.codigoAberto&&lb&&!/script\.google\.com/.test(lb)){
@@ -3084,7 +3091,7 @@ function desfazerUltimaAcao(){
   },function(){b.disabled=false})
 }
 function sair(){token='';gMod='';gCat='';dados=null;ultimo='';aba='geral';editando=false;cartaoDe='';pararCamera();$('bloq').hidden=true;imgFotos={};verFotos={};clearInterval(relogio);$('menu').hidden=true;$('sair').hidden=true;$('desf').hidden=true;document.body.classList.remove('dentro');telaLogin()}
-var VERSAO_TELA='70 (29/12/2026)';
+var VERSAO_TELA='72 (29/12/2026)';
 function telaLogin(){
   var f=el('form',undefined,'entrar'),im=el('img');im.src=ESCUDO;im.alt='Escudo AFLA Eclaguna';junta(f,im,el('h2','Conect AFLA'));
   [['Login','text'],['Senha','password']].forEach(function(x){var l=el('label',x[0]),i=el('input');i.type=x[1];i.required=true;i.autocapitalize='none';i.autocomplete=x[1]==='password'?'new-password':'off';i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');l.appendChild(i);f.appendChild(l)});
